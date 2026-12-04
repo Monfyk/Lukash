@@ -398,6 +398,16 @@ struct App {
 
 static App* g_app = nullptr;
 static void UpsellCard(App& a, const char* title, const char* text);  // нижче, розділ «Ліцензія»
+// Куди ведуть кнопки «Купити»: на бота (через адресу, яку START.bat вписав у програму)
+static std::string ShopUrl() {
+    if (KB_SHOP_URL[0]) return KB_SHOP_URL;
+    std::string base = lic::ServerBase();
+    return base.empty() ? "" : base + "/buy?src=app";
+}
+static void OpenShop() {
+    std::string u = ShopUrl();
+    if (!u.empty()) ShellExecuteA(nullptr, "open", u.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
 static const int kFpsOptions[] = {0, 60, 120, 144, 165, 240, 360};
 static const char* kFpsNames[] = {"Без обмеження", "60", "120", "144", "165", "240", "360"};
 static const int kHours[] = {1, 2, 4, 6, 12};
@@ -1040,7 +1050,15 @@ static void PageHomeUi(App& a) {
             char b[512];
             snprintf(b, sizeof(b), TR("Пробний період Pro: залишилось днів — %d. Потім відкритими лишаться функції %s."),
                      ls.trialDaysLeft, ls.keyTier == lic::Standard ? "Standard" : TR("твоєї ліцензії"));
-            InfoBox(b, kFortnite);
+            InfoBox(b, ls.trialDaysLeft <= 2 ? kWarn : kFortnite);
+            if (!ShopUrl().empty()) {
+                if (AccentButton(ls.keyTier == lic::Standard ? TR("Оновити до Pro") : TR("Купити ключ у Telegram"), ImVec2(S(240), S(34)),
+                                 kFortnite))
+                    OpenShop();
+                ImGui::SameLine();
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextColored(kMuted, "%s", TR("Оплата зірками Telegram, ключ приходить одразу"));
+            }
             ImGui::Spacing();
         }
     }
@@ -2597,6 +2615,12 @@ static void PageBenchUi(App& a) {
     a.benchCardMax = ImGui::GetItemRectMax();
     ImGui::Spacing();
     if (FitButton(TR("Скопіювати результат як картинку"), ImVec2(S(300), S(38)))) a.benchCopyReq = true;
+#if KB_IS_SALE
+    if (lic::Get().keyTier == lic::None && !ShopUrl().empty()) {
+        ImGui::SameLine();
+        if (AccentButton(TR("Сподобалось? Купити ключ"), ImVec2(S(260), S(38)), kFortnite)) OpenShop();
+    }
+#endif
     if (a.benchCopiedTime > 0 && lb::NowMs() - a.benchCopiedTime < 2500) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
@@ -2832,10 +2856,6 @@ static void PageInfoUi(App&) {
 // Ліцензія: Pro-функції, активація
 // ---------------------------------------------------------------------------
 
-static void OpenShop() {
-    if (KB_SHOP_URL[0]) ShellExecuteA(nullptr, "open", KB_SHOP_URL, nullptr, nullptr, SW_SHOWNORMAL);
-}
-
 static void ProFeatureList() {
     const char* items[] = {TR("Порадник — аналіз твого ПК і поради, що вмикати"),
                            TR("Очистка ОЗУ — вручну, при старті гри, за нестачі пам'яті або за розкладом"),
@@ -2859,7 +2879,7 @@ static void UpsellCard(App& a, const char* title, const char* text) {
         a.prevPage = a.page;
         a.page = PageSettings;
     }
-    if (KB_SHOP_URL[0]) {
+    if (!ShopUrl().empty()) {
         ImGui::SameLine();
         if (FitButton(TR("Купити Pro"), ImVec2(S(200), S(38)))) OpenShop();
     }
@@ -2889,7 +2909,7 @@ static void UpsellUi(App& a, int page) {
 static void ActivationRequiredUi(App& a) {
     Title(TR("Активуй KairoBoost"), TR("Пробний період закінчився. Введи ключ ліцензії, щоб продовжити."));
     UpsellCard(a, TR("Потрібен ключ ліцензії"),
-               TR("Ключ надходить на пошту після покупки. Standard — усі твіки, вибір гри, БУСТ і Timer Resolution; "
+               TR("Ключ приходить у Telegram-боті одразу після покупки. Standard — усі твіки, вибір гри, БУСТ і Timer Resolution; "
                "Pro — ще й порадник, очистка ОЗУ, DNS, тест мережі й налаштування Fortnite."));
 }
 
@@ -2960,7 +2980,7 @@ static void LicenseSection(App& a) {
             a.licMsgOk = true;
         }
     }
-    if (KB_SHOP_URL[0]) {
+    if (!ShopUrl().empty()) {
         ImGui::SameLine();
         if (ImGui::SmallButton(ls.keyTier == lic::Pro ? TR("Магазин") : TR("Купити / оновити до Pro"))) OpenShop();
     }

@@ -45,7 +45,9 @@
 ### 2. Створи Worker на Cloudflare
 1. Зареєструйся на **dash.cloudflare.com** (безкоштовно).
 2. **Workers & Pages → Create → Create Worker** → назви, напр. `kairoboost-bot` → **Deploy**.
-3. **Edit code** → видали весь код → встав вміст файлу `bot/worker.js`. Додай поруч новий файл `webapp.js` (кнопка «+ New file») і встав у нього `bot/webapp.js` → **Deploy**.
+3. **Edit code** → видали весь код → встав вміст файлу `bot/worker.js`. Додай поруч два нові файли (кнопка «+ New file»): `webapp.js` і `site.js` — встав у них `bot/webapp.js` і `bot/site.js` → **Deploy**.
+
+**Сайт-лендінг** відкривається за адресою воркера (`https://….workers.dev/`): мова визначається автоматично (`?lang=uk|en|de|ru`), всі кнопки «Купити» ведуть у бота з міткою джерела (`/buy?src=tiktok` → `t.me/<бот>?start=tiktok`, видно в /stats). Кнопки купівлі в програмі відкривають `/buy?src=app`.
 
 ### 3. Сховище для покупок
 1. **Storage & Databases → KV → Create** → назва `kairoboost`.

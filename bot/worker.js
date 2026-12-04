@@ -14,6 +14,7 @@
 // Прив'язка KV-сховища: назва змінної DB.
 
 import { APP_HTML, BANNER_B64 } from "./webapp.js";
+import { SITE_IMG, SITE_TEXT, siteHtml } from "./site.js";
 
 const MSG_PREFIX = "KairoBoost-License-v1";
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -1286,6 +1287,32 @@ export default {
       return new Response("ok"); // завжди 200, щоб Telegram не надсилав оновлення повторно
     }
 
-    return new Response("KairoBoost bot", { status: 200 });
+    // Кнопки «Купити» на сайті й у програмі: відкриваємо бота з міткою джерела (видно в /stats)
+    if (url.pathname === "/buy") {
+      const src = (url.searchParams.get("src") || "site").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || "site";
+      const name = await botUsername(env);
+      return Response.redirect(name ? `https://t.me/${name}?start=${src}` : url.origin, 302);
+    }
+
+    const img = url.pathname.match(/^\/img\/(\w+)\.jpg$/);
+    if (img && SITE_IMG[img[1]])
+      return new Response(Uint8Array.from(atob(SITE_IMG[img[1]]), (c) => c.charCodeAt(0)), {
+        headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" },
+      });
+
+    // Сайт: мова з ?lang= або з налаштувань браузера
+    if (url.pathname === "/" && request.method === "GET") {
+      let lang = url.searchParams.get("lang");
+      if (!SITE_TEXT[lang]) {
+        const al = (request.headers.get("accept-language") || "").toLowerCase();
+        lang = /^(uk)/.test(al) ? "uk" : /^(ru|be|kk)/.test(al) ? "ru" : /^de/.test(al) ? "de" : al.includes("uk") ? "uk" : "en";
+      }
+      const src = (url.searchParams.get("src") || "site").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || "site";
+      return new Response(siteHtml(lang, prices(env), url.origin, src), {
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
+      });
+    }
+
+    return new Response("Not found", { status: 404 });
   },
 };
