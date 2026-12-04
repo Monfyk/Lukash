@@ -3,6 +3,7 @@ from __future__ import annotations
 import httpx
 
 from .base import Category, Product, Store, StoreError, format_price, make_client
+from .canda import CandA
 from .lpp import LPPStore
 from .newyorker import NewYorker
 from .zara import Zara
@@ -15,7 +16,7 @@ COUNTRIES: dict[str, dict] = {
     "ua": {"title": "🇺🇦 Україна", "zara": "ua/uk", "newyorker": ("ua", "UK"), "lpp": "ua/uk",
            "lpp_brands": ["reserved", "cropp", "house", "mohito"]},
     "at": {"title": "🇦🇹 Австрія", "zara": "at/en", "newyorker": ("at", "EN"), "lpp": "at/de",
-           "lpp_brands": ["reserved"]},
+           "lpp_brands": ["reserved"], "canda": "at/de"},
 }
 LPP_BRANDS = {
     "reserved": ("Reserved", "reserved.com"),
@@ -35,6 +36,8 @@ def build_stores(client: httpx.AsyncClient, country: str = "ua") -> dict[str, St
     for key in cfg["lpp_brands"]:
         title, domain = LPP_BRANDS[key]
         stores.append(LPPStore(client, key, title, domain, cfg["lpp"]))
+    if cfg.get("canda"):
+        stores.append(CandA(client, cfg["canda"]))
     return {s.key: s for s in stores}
 
 

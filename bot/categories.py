@@ -26,11 +26,16 @@ TYPES: list[tuple[str, tuple[str, ...]]] = [
 # Категорії «усе зі знижкою»
 SALE_WORDS = ("розпродаж", "спеціальна пропозиція", "special offer", "special prices", "exklusives angebot", "sale")
 
+# Категорії, які не беремо, навіть якщо слово збіглось (Strumpfhosen ≠ Hosen)
+EXCLUDE = ("socken", "strumpf", "unterwäsche", "business", "шкарпет", "білизн")
+
 ALL_WORDS = tuple(w for _, ws in TYPES for w in ws) + SALE_WORDS
 
 
 def name_matches(name: str, words: tuple[str, ...]) -> bool:
     n = name.strip().lower()
+    if any(x in n for x in EXCLUDE):
+        return False
     for w in words:
         if w.startswith("^"):
             if n.startswith(w[1:]):
