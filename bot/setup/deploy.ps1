@@ -1,0 +1,116 @@
+﻿# KairoBoost — автоматичне встановлення Telegram-бота на Cloudflare Workers.
+# Запуск: двічі клацни START.bat у цій папці.
+$ErrorActionPreference = "Continue"  # попередження wrangler у stderr не мають зупиняти скрипт
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Set-Location -Path $PSScriptRoot
+
+function Step($t) { Write-Host ""; Write-Host "==> $t" -ForegroundColor Cyan }
+function Fail($t) { Write-Host ""; Write-Host "ПОМИЛКА: $t" -ForegroundColor Red; Read-Host "Натисни Enter, щоб закрити"; exit 1 }
+
+Write-Host "KairoBoost — встановлення бота" -ForegroundColor Green
+Write-Host "Скрипт: встановить Node.js (якщо треба), підключиться до твого Cloudflare, завантажить бота і підключить його до Telegram."
+
+# --- 1. Node.js ---------------------------------------------------------------
+Step "Перевіряю Node.js"
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    Write-Host "Node.js не знайдено — встановлюю (може попросити дозвіл)..."
+    winget install -e --id OpenJS.NodeJS.LTS --accept-source-agreements --accept-package-agreements
+    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail "Не вдалося встановити Node.js. Встанови вручну з nodejs.org (кнопка LTS) і запусти скрипт ще раз." }
+}
+Write-Host ("Node.js " + (node --version))
+
+# --- 2. Дані ------------------------------------------------------------------
+Step "Дані для бота"
+$adminId = Read-Host "Твій Telegram ID (число від @userinfobot)"
+if ($adminId -notmatch '^\d+$') { Fail "ID має бути числом." }
+
+$sec = Read-Host "Токен бота від @BotFather (вставка правою кнопкою миші; символи не показуються)" -AsSecureString
+$botToken = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+if ($botToken -notmatch '^\d+:[\w-]{30,}$') { Fail "Схоже, токен вставлено неповністю. Скопіюй його з @BotFather ще раз." }
+
+# Секретний ключ підпису: шукаємо signing_key.pem поруч, у Завантаженнях і на Робочому столі
+$pem = Get-ChildItem -Path @($PSScriptRoot, "$env:USERPROFILE\Downloads", "$env:USERPROFILE\Desktop") -Filter "signing_key.pem" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pem) {
+    $p = Read-Host "Не знайшов signing_key.pem. Розпакуй KairoBoost-keys-PRIVATE.zip і вкажи повний шлях до signing_key.pem"
+    if (-not (Test-Path $p)) { Fail "Файл не знайдено: $p" }
+    $pem = Get-Item $p
+}
+Write-Host ("Ключ підпису: " + $pem.FullName)
+$signingKey = Get-Content $pem.FullName -Raw
+if ($signingKey -notmatch 'BEGIN PRIVATE KEY') { Fail "Це не той файл — потрібен signing_key.pem з архіву ключів." }
+
+$priceStd = Read-Host "Ціна Standard у зірках (Enter = 250)"; if (-not $priceStd) { $priceStd = "250" }
+$pricePro = Read-Host "Ціна Pro у зірках (Enter = 500)"; if (-not $pricePro) { $pricePro = "500" }
+$webhookSecret = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })
+
+# --- 3. Вхід у Cloudflare -------------------------------------------------------
+Step "Вхід у Cloudflare — відкриється браузер, натисни «Allow»"
+npx --yes wrangler@3 login
+if ($LASTEXITCODE -ne 0) { Fail "Не вдалося увійти в Cloudflare." }
+
+# --- 4. Сховище покупок -----------------------------------------------------------
+Step "Створюю сховище для покупок (KV)"
+$kvOut = (npx --yes wrangler@3 kv namespace create kairoboost 2>&1 | Out-String)
+$m = [regex]::Match($kvOut, 'id\s*=\s*"([0-9a-f]{32})"')
+if (-not $m.Success) {
+    # Можливо, вже існує після попереднього запуску — шукаємо в списку
+    $list = (npx --yes wrangler@3 kv namespace list 2>&1 | Out-String)
+    $m = [regex]::Match($list, '"id":\s*"([0-9a-f]{32})",\s*"title":\s*"[^"]*kairoboost"')
+    if (-not $m.Success) { $m = [regex]::Match($list, '"title":\s*"[^"]*kairoboost"[^}]*"id":\s*"([0-9a-f]{32})"') }
+    if (-not $m.Success) { Write-Host $kvOut; Fail "Не вдалося створити сховище KV." }
+}
+$kvId = $m.Groups[1].Value
+Write-Host "Сховище: $kvId"
+
+# --- 5. Завантаження бота ---------------------------------------------------------
+Step "Завантажую бота на Cloudflare"
+@"
+name = "kairoboost-bot"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[kv_namespaces]]
+binding = "DB"
+id = "$kvId"
+
+[vars]
+ADMIN_ID = "$adminId"
+PRICE_STANDARD = "$priceStd"
+PRICE_PRO = "$pricePro"
+"@ | Set-Content -Path "wrangler.toml" -Encoding UTF8
+
+# Перший раз — інтерактивно: новий акаунт Cloudflare попросить вибрати адресу *.workers.dev
+npx --yes wrangler@3 deploy
+# Другий раз — щоб прочитати адресу бота
+$depOut = (npx --yes wrangler@3 deploy 2>&1 | Out-String)
+Write-Host $depOut
+$u = [regex]::Match($depOut, 'https://[a-z0-9.-]+\.workers\.dev')
+if (-not $u.Success) { Fail "Не вдалося завантажити бота (див. повідомлення вище). Якщо Cloudflare просить вибрати піддомен workers.dev — зроби це в dash.cloudflare.com → Workers & Pages і запусти скрипт ще раз." }
+$workerUrl = $u.Value
+
+# --- 6. Секрети -------------------------------------------------------------------------
+Step "Зберігаю секрети в Cloudflare (не на ПК)"
+$botToken | npx --yes wrangler@3 secret put BOT_TOKEN
+$webhookSecret | npx --yes wrangler@3 secret put WEBHOOK_SECRET
+$signingKey | npx --yes wrangler@3 secret put SIGNING_KEY
+if ($LASTEXITCODE -ne 0) { Fail "Не вдалося зберегти секрети." }
+
+# --- 7. Підключення до Telegram -----------------------------------------------------
+Step "Підключаю бота до Telegram"
+Start-Sleep -Seconds 5
+try {
+    $r = Invoke-WebRequest -UseBasicParsing -Uri "$workerUrl/setup?key=$webhookSecret"
+    Write-Host ([System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()))
+} catch { Fail "Бот завантажено, але не вдалося підключити до Telegram: $($_.Exception.Message). Запусти скрипт ще раз через хвилину." }
+
+Remove-Item "wrangler.toml" -ErrorAction SilentlyContinue
+$botToken = $null; $signingKey = $null
+
+Write-Host ""
+Write-Host "ГОТОВО ✅" -ForegroundColor Green
+Write-Host "1. Відкрий свого бота в Telegram і напиши /start"
+Write-Host "2. Надішли боту файл KairoBoostPro.exe з підписом /setfile"
+Write-Host "3. Перевір: /give $adminId pro — має прийти ключ і файл"
+Write-Host "Адреса бота на Cloudflare: $workerUrl"
+Read-Host "Натисни Enter, щоб закрити"

@@ -65,7 +65,7 @@ export async function makeLicenseKey(env, tier) {
 // ---------------------------------------------------------------------------
 
 async function tg(env, method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+  const r = await fetch(`https://api.telegram.org/bot${(env.BOT_TOKEN || "").trim()}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -359,10 +359,10 @@ export default {
 
     // Одноразове налаштування: https://<worker>.workers.dev/setup?key=WEBHOOK_SECRET
     if (url.pathname === "/setup") {
-      if (url.searchParams.get("key") !== env.WEBHOOK_SECRET) return new Response("Forbidden", { status: 403 });
+      if (url.searchParams.get("key") !== (env.WEBHOOK_SECRET || "").trim()) return new Response("Forbidden", { status: 403 });
       const hook = await tg(env, "setWebhook", {
         url: `${url.origin}/webhook`,
-        secret_token: env.WEBHOOK_SECRET,
+        secret_token: (env.WEBHOOK_SECRET || "").trim(),
         allowed_updates: ["message", "callback_query", "pre_checkout_query"],
         drop_pending_updates: true,
       });
@@ -386,7 +386,7 @@ export default {
 
     if (url.pathname === "/webhook" && request.method === "POST") {
       // Приймаємо оновлення лише від Telegram (секрет у заголовку)
-      if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET)
+      if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== (env.WEBHOOK_SECRET || "").trim())
         return new Response("Forbidden", { status: 403 });
       const update = await request.json();
       try {
