@@ -338,7 +338,9 @@ struct App {
     int autostart = -1;  // -1 — ще не перевіряли
     Page prevPage = PageHome;
     char licKey[256] = "";
-    std::string licMsg;
+    std::string licMsg;  // український текст (ключ перекладу), перекладається при показі
+    bool licMsgOk = false;
+    std::string licMsgTier;
     bool closeToTray = true;     // хрестик ховає програму в трей
     bool trayHintShown = false;
 
@@ -1729,7 +1731,7 @@ static void PageTweaksUi(App& a) {
 
 static void PageTimerUi(App& a) {
     Title("Timer Resolution",
-          TR("Зменшує крок системного таймера Windows (стандартно 15.6 мс). Точніший таймер — рівніший frametime "
+          TR("Зменшує крок системного таймера Windows (стандартно 15.6 мс). Точніший таймер — стабільніший frametime "
           "і менша затримка вводу."));
     bool busy = a.gameTask.running || a.timerTask.running;
 
@@ -2261,7 +2263,7 @@ static void PageInfoUi(App&) {
     ImGui::TextColored(kAccent2, TR("Що реально робить KairoBoost"));
     ImGui::PopFont();
     const char* items[] = {
-        TR("Timer Resolution — точніші таймери Windows: рівніший frametime, менша затримка вводу."),
+        TR("Timer Resolution — точніші таймери Windows: стабільніший frametime, менша затримка вводу."),
         TR("Твіки Windows — пріоритети для ігор, схема живлення, енергозбереження мережі, ігрова панель тощо. "
         "Кожен вмикається окремо і відкочується назад."),
         KB_ED(TR("Fortnite — високий пріоритет через Windows (сумісно з EasyAntiCheat), дискретна відеокарта, налаштування "
@@ -2378,18 +2380,25 @@ static void LicenseSection(App& a) {
         if (lic::Activate(a.licKey, err)) {
             lic::Status ns = lic::Get();
             lb::Log(TR("[OK] Ліцензію активовано: KairoBoost %s"), lic::TierName(ns.keyTier));
-            a.licMsg = std::string(TR("Активовано: KairoBoost ")) + lic::TierName(ns.keyTier);
+            a.licMsg = "Активовано: KairoBoost ";
+            a.licMsgTier = lic::TierName(ns.keyTier);
+            a.licMsgOk = true;
             a.licKey[0] = 0;
             a.tweakStateTime = -1e9;
         } else {
             a.licMsg = err;
+            a.licMsgTier.clear();
+            a.licMsgOk = false;
         }
     }
-    if (!a.licMsg.empty()) ImGui::TextColored(a.licMsg.rfind(TR("Активовано"), 0) == 0 ? kGood : kBad, "%s", a.licMsg.c_str());
+    if (!a.licMsg.empty())
+        ImGui::TextColored(a.licMsgOk ? kGood : kBad, "%s%s", TR(a.licMsg.c_str()), a.licMsgTier.c_str());
     if (ls.keyTier != lic::None) {
         if (ImGui::SmallButton(TR("Деактивувати на цьому ПК"))) {
             lic::Deactivate();
-            a.licMsg = TR("Ключ видалено з цього ПК");
+            a.licMsg = "Ключ видалено з цього ПК";
+            a.licMsgTier.clear();
+            a.licMsgOk = true;
         }
     }
     if (KB_SHOP_URL[0]) {

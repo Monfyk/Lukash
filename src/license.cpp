@@ -158,7 +158,7 @@ bool Activate(const std::string& key, std::string& error) {
     Tier t;
     unsigned serial;
     if (!Verify(key, t, serial)) {
-        error = TR("Ключ недійсний. Перевір, чи скопійовано його повністю.");
+        error = "Ключ недійсний. Перевір, чи скопійовано його повністю.";  // перекладається при показі
         return false;
     }
     RegSet("Key", key);
