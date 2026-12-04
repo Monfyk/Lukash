@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "tweaks.h"
 
 #include <powrprof.h>
@@ -32,7 +33,7 @@ static const char* kIfeo = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Ima
 const char* CategoryName(Category c) {
     static const char* n[] = {"Мережа", "Система", "Процесор", "Відеокарта", "Миша і клавіатура", "Диск",
                               KB_ED("Fortnite", "Гра")};
-    return c < CategoryCount ? n[c] : "";
+    return c < CategoryCount ? TR(n[c]) : "";
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +172,7 @@ static bool RefreshApply() {
     if (!DisplayModes(cur, best, n)) return false;
     lb::StateSave("hz", std::to_string(cur.dmDisplayFrequency));
     bool ok = SetRefresh(best.dmDisplayFrequency);
-    if (ok) lb::Log("Частота монітора: %lu Гц -> %lu Гц", cur.dmDisplayFrequency, best.dmDisplayFrequency);
+    if (ok) lb::Log(TR("Частота монітора: %lu Гц -> %lu Гц"), cur.dmDisplayFrequency, best.dmDisplayFrequency);
     return ok;
 }
 
@@ -186,8 +187,8 @@ static bool RefreshRevert() {
 static std::string RefreshUnavailable() {
     DEVMODEA cur, best;
     int n;
-    if (!DisplayModes(cur, best, n)) return "Не вдалося прочитати режими монітора";
-    if (n <= 1) return "Монітор підтримує лише " + std::to_string(cur.dmDisplayFrequency) + " Гц";
+    if (!DisplayModes(cur, best, n)) return TR("Не вдалося прочитати режими монітора");
+    if (n <= 1) return TR("Монітор підтримує лише ") + std::to_string(cur.dmDisplayFrequency) + TR(" Гц");
     return "";
 }
 
@@ -228,7 +229,7 @@ static bool SvcRestore(const char* name) {
 
 static std::string SvcMissing(const char* name) {
     DWORD s;
-    return lb::ServiceGetStart(name, s) ? "" : "Службу не знайдено на цьому ПК";
+    return lb::ServiceGetStart(name, s) ? "" : TR("Службу не знайдено на цьому ПК");
 }
 
 // ---------------------------------------------------------------------------
@@ -336,8 +337,8 @@ static bool CoresOn() {
 
 static std::string CoresUnavailable() {
     DWORD ac, dc;
-    if (!CoresRead(ac, dc)) return "Windows не дає керувати паркуванням ядер на цьому ПК";
-    if (CoresMaxAllowed() < 100) return "Ядрами керує драйвер процесора — твік не потрібен";
+    if (!CoresRead(ac, dc)) return TR("Windows не дає керувати паркуванням ядер на цьому ПК");
+    if (CoresMaxAllowed() < 100) return TR("Ядрами керує драйвер процесора — твік не потрібен");
     return "";
 }
 
@@ -345,7 +346,7 @@ static std::string CoresUnavailable() {
 static bool CoresWrite(DWORD ac, DWORD dc) {
     GUID a;
     if (!ActiveScheme(a)) {
-        lb::Log("[!] Не вдалося визначити активну схему живлення");
+        lb::Log(TR("[!] Не вдалося визначити активну схему живлення"));
         return false;
     }
     DWORD ra = PowerWriteACValueIndex(nullptr, &a, &kSubProcessor, &kCpMinCores, ac);
@@ -353,7 +354,7 @@ static bool CoresWrite(DWORD ac, DWORD dc) {
     PowerSetActiveScheme(nullptr, &a);  // застосувати зміни
     DWORD nac = 0, ndc = 0;
     if (CoresRead(nac, ndc) && nac == ac) return true;
-    lb::Log("Запис через API не вдався (код %lu / %lu), пробую powercfg...", ra, rd);
+    lb::Log(TR("Запис через API не вдався (код %lu / %lu), пробую powercfg..."), ra, rd);
     std::string out = lb::RunCapture(("powercfg.exe /setacvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES " +
                                       std::to_string(ac)).c_str());
     lb::RunCapture(("powercfg.exe /setdcvalueindex SCHEME_CURRENT SUB_PROCESSOR CPMINCORES " + std::to_string(dc)).c_str());
@@ -362,7 +363,7 @@ static bool CoresWrite(DWORD ac, DWORD dc) {
     // Прибираємо переноси рядків, щоб повідомлення powercfg вмістилося в журнал
     for (auto& c : out)
         if (c == '\r' || c == '\n') c = ' ';
-    lb::Log("[!] Windows не дозволила змінити паркування ядер (код %lu)%s%s", ra, out.empty() ? "" : ": ", out.c_str());
+    lb::Log(TR("[!] Windows не дозволила змінити паркування ядер (код %lu)%s%s"), ra, out.empty() ? "" : ": ", out.c_str());
     return false;
 }
 
@@ -437,13 +438,13 @@ static void RefreshKeyboard() {
 // ---------------------------------------------------------------------------
 
 static std::string NoFortnite() {
-    if (game::CurrentExes().empty()) return "Вкажи exe своєї гри";
-    return game::CurrentPath().empty() ? KB_ED("Fortnite не знайдено — вкажи папку гри",
-                                               "Вкажи шлях до гри або запусти її")
+    if (game::CurrentExes().empty()) return TR("Вкажи exe своєї гри");
+    return game::CurrentPath().empty() ? KB_ED(TR("Fortnite не знайдено — вкажи папку гри"),
+                                               TR("Вкажи шлях до гри або запусти її"))
                                        : "";
 }
 
-static std::string NoGameExe() { return game::CurrentExes().empty() ? "Вкажи exe своєї гри" : ""; }
+static std::string NoGameExe() { return game::CurrentExes().empty() ? TR("Вкажи exe своєї гри") : ""; }
 
 static std::vector<RegValue> PriorityRegs() {
     std::vector<RegValue> v;
@@ -664,9 +665,9 @@ bool ReadSystemKeyRepeat(int& delayMs, int& intervalMs) {
 }
 
 const char* EffectText(const Tweak& t) {
-    if (t.reboot) return "після перезавантаження ПК";
-    if (t.gameRestart) return "після перезапуску гри";
-    return "одразу";
+    if (t.reboot) return TR("після перезавантаження ПК");
+    if (t.gameRestart) return TR("після перезапуску гри");
+    return TR("одразу");
 }
 
 const Tweak* Find(const std::string& id) {
@@ -702,7 +703,7 @@ bool Apply(const Tweak& t) {
         for (auto& r : regs) ok = lb::RegApply(r) && ok;
     }
     if (t.after) t.after();
-    lb::Log("[%s] Увімкнено: %s%s%s", ok ? "OK" : "ПОМИЛКА", t.name, ok ? " — діє " : "", ok ? EffectText(t) : "");
+    lb::Log(TR("[%s] Увімкнено: %s%s%s"), ok ? "OK" : TR("ПОМИЛКА"), TR(t.name), ok ? TR(" — діє ") : "", ok ? EffectText(t) : "");
     return ok;
 }
 
@@ -714,12 +715,12 @@ bool Revert(const Tweak& t) {
         bool any = false;
         for (auto& r : t.regs()) any = lb::RegRestore(r) || any;
         if (!any) {
-            lb::Log("%s: ці значення були встановлені ще до KairoBoost — залишаю як є", t.name);
+            lb::Log(TR("%s: ці значення були встановлені ще до KairoBoost — залишаю як є"), t.name);
             return false;
         }
     }
     if (t.after) t.after();
-    lb::Log("[%s] Вимкнено: %s", ok ? "OK" : "ПОМИЛКА", t.name);
+    lb::Log(TR("[%s] Вимкнено: %s"), ok ? "OK" : TR("ПОМИЛКА"), TR(t.name));
     return ok;
 }
 
@@ -738,7 +739,7 @@ void RevertEverything() {
     int q = lb::QosRemoveAll();
     if (fn::HasSettingsBackup()) fn::RestoreSettingsBackup();
     if (dns::IsChanged()) dns::Restore();
-    lb::Log("Усе відкочено (додатково відновлено значень реєстру: %d, QoS-політик: %d). Перезавантаж ПК.", r, q);
+    lb::Log(TR("Усе відкочено (додатково відновлено значень реєстру: %d, QoS-політик: %d). Перезавантаж ПК."), r, q);
 }
 
 }  // namespace tw

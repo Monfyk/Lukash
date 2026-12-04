@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "advisor.h"
 
 #include "core.h"
@@ -192,31 +193,31 @@ bool SystemInfo::Hybrid() const {
 std::string SystemInfo::Summary() const {
     char b[256];
     std::string r;
-    snprintf(b, sizeof(b), "Процесор: %s (%d ядер / %d потоків)\n", cpu.empty() ? "?" : cpu.c_str(), physicalCores,
+    snprintf(b, sizeof(b), TR("Процесор: %s (%d ядер / %d потоків)\n"), cpu.empty() ? "?" : cpu.c_str(), physicalCores,
              logicalCores);
     r += b;
     for (auto& g : gpus) {
-        snprintf(b, sizeof(b), "Відеокарта: %s, %llu МБ%s\n", g.name.c_str(), g.vramMb, g.integrated ? " (вбудована)" : "");
+        snprintf(b, sizeof(b), TR("Відеокарта: %s, %llu МБ%s\n"), g.name.c_str(), g.vramMb, g.integrated ? TR(" (вбудована)") : "");
         r += b;
     }
-    snprintf(b, sizeof(b), "Пам'ять: %.0f ГБ", ramMb / 1024.0);
+    snprintf(b, sizeof(b), TR("Пам'ять: %.0f ГБ"), ramMb / 1024.0);
     r += b;
     if (ramSpeed) {
-        snprintf(b, sizeof(b), ", DDR%d %d МТ/с (заявлено %d), модулів: %d", ramType ? ramType : 0, ramSpeed,
+        snprintf(b, sizeof(b), TR(", DDR%d %d МТ/с (заявлено %d), модулів: %d"), ramType ? ramType : 0, ramSpeed,
                  ramRatedSpeed, ramModules);
         r += b;
     }
     r += "\n";
-    snprintf(b, sizeof(b), "Системний диск: %s, вільно %llu ГБ\n", diskKnown ? (systemSsd ? "SSD" : "HDD") : "?",
+    snprintf(b, sizeof(b), TR("Системний диск: %s, вільно %llu ГБ\n"), diskKnown ? (systemSsd ? "SSD" : "HDD") : "?",
              freeDiskGb);
     r += b;
     if (refreshCur)
-        snprintf(b, sizeof(b), "Монітор: %u Гц (максимум %u Гц)\n", refreshCur, refreshMax);
+        snprintf(b, sizeof(b), TR("Монітор: %u Гц (максимум %u Гц)\n"), refreshCur, refreshMax);
     else
-        snprintf(b, sizeof(b), "Монітор: частоту не вдалося визначити\n");
+        snprintf(b, sizeof(b), TR("Монітор: частоту не вдалося визначити\n"));
     r += b;
-    snprintf(b, sizeof(b), "Мережа: %s · %s · Windows build %u\n", onWifi ? "Wi-Fi" : "кабель",
-             hasBattery ? (onBattery ? "ноутбук від батареї" : "ноутбук від мережі") : "стаціонарний ПК", build);
+    snprintf(b, sizeof(b), TR("Мережа: %s · %s · Windows build %u\n"), onWifi ? "Wi-Fi" : TR("кабель"),
+             hasBattery ? (onBattery ? TR("ноутбук від батареї") : TR("ноутбук від мережі")) : TR("стаціонарний ПК"), build);
     r += b;
     return r;
 }
@@ -227,11 +228,11 @@ std::string SystemInfo::Summary() const {
 
 const char* LevelName(Level l) {
     switch (l) {
-        case Critical: return "Найважливіше";
-        case Recommended: return "Рекомендовано";
-        case Optional: return "Можна спробувати";
-        case Good: return "Уже добре";
-        default: return "Не варто для твого ПК";
+        case Critical: return TR("Найважливіше");
+        case Recommended: return TR("Рекомендовано");
+        case Optional: return TR("Можна спробувати");
+        case Good: return TR("Уже добре");
+        default: return TR("Не варто для твого ПК");
     }
 }
 
@@ -259,7 +260,7 @@ std::vector<Advice> Analyze(const SystemInfo& s) {
         else
             add(l, title, why, EnableTweak, id);
     };
-    char b[512];
+    char b[1024];
     bool laptop = s.hasBattery;
     bool weakCpu = s.physicalCores > 0 && s.physicalCores <= 4;
     bool weakGpu = !s.HasDiscrete() || std::all_of(s.gpus.begin(), s.gpus.end(), [](const GpuInfo& g) {
@@ -269,166 +270,166 @@ std::vector<Advice> Analyze(const SystemInfo& s) {
     // --- Монітор ---
     if (s.refreshMax > s.refreshCur && s.refreshCur) {
         snprintf(b, sizeof(b),
-                 "Монітор працює на %u Гц, а підтримує %u Гц. Ти бачиш лише %u кадрів на секунду, хоч би скільки "
-                 "FPS видавала гра. Це найпомітніше покращення з усіх.",
+                 TR("Монітор працює на %u Гц, а підтримує %u Гц. Ти бачиш лише %u кадрів на секунду, хоч би скільки "
+                 "FPS видавала гра. Це найпомітніше покращення з усіх."),
                  s.refreshCur, s.refreshMax, s.refreshCur);
-        add(Critical, "Увімкни максимальну частоту монітора", b, EnableTweak, "refresh");
+        add(Critical, TR("Увімкни максимальну частоту монітора"), b, EnableTweak, "refresh");
     } else if (s.refreshCur) {
-        snprintf(b, sizeof(b), "Монітор уже працює на максимальних %u Гц.", s.refreshCur);
-        add(Good, "Частота монітора", b);
+        snprintf(b, sizeof(b), TR("Монітор уже працює на максимальних %u Гц."), s.refreshCur);
+        add(Good, TR("Частота монітора"), b);
     }
 
     // --- Мережа ---
     if (s.onWifi) {
-        add(Critical, "Підключи ПК кабелем",
-            "Ти граєш через Wi-Fi. Кабель зазвичай дає мінус 5–30 мс пінгу і прибирає стрибки та втрати пакетів — "
-            "більше, ніж усі мережеві твіки разом.");
-        tweak("netpower", Recommended, "Вимкни енергозбереження Wi-Fi адаптера",
-              "На Wi-Fi адаптер часто «засинає» між пакетами — звідси стрибки пінгу.");
+        add(Critical, TR("Підключи ПК кабелем"),
+            TR("Ти граєш через Wi-Fi. Кабель зазвичай дає мінус 5–30 мс пінгу і прибирає стрибки та втрати пакетів — "
+            "більше, ніж усі мережеві твіки разом."));
+        tweak("netpower", Recommended, TR("Вимкни енергозбереження Wi-Fi адаптера"),
+              TR("На Wi-Fi адаптер часто «засинає» між пакетами — звідси стрибки пінгу."));
     } else {
-        add(Good, "Підключення кабелем", "Ти на кабелі — це найкраще для пінгу.");
-        tweak("netpower", Optional, "Вимкни енергозбереження мережевої карти",
-              "Мережева карта не знижуватиме швидкість і не засинатиме.");
+        add(Good, TR("Підключення кабелем"), TR("Ти на кабелі — це найкраще для пінгу."));
+        tweak("netpower", Optional, TR("Вимкни енергозбереження мережевої карти"),
+              TR("Мережева карта не знижуватиме швидкість і не засинатиме."));
     }
-    tweak("fn_qos", Recommended, "QoS-пріоритет для " + G,
-          "Роутер і Wi-Fi пропускатимуть пакети гри першими, коли вдома хтось качає чи дивиться відео.");
-    tweak("throttle", Recommended, "Без обмеження мережевих пакетів", "Windows не гальмуватиме обробку пакетів.");
+    tweak("fn_qos", Recommended, TR("QoS-пріоритет для ") + G,
+          TR("Роутер і Wi-Fi пропускатимуть пакети гри першими, коли вдома хтось качає чи дивиться відео."));
+    tweak("throttle", Recommended, TR("Без обмеження мережевих пакетів"), TR("Windows не гальмуватиме обробку пакетів."));
     if (s.physicalCores >= 6)
-        tweak("netirq", Optional, "Без затримки переривань мережі",
-              "У тебе достатньо ядер, тож трохи вище навантаження на CPU не завадить, а затримка трохи зменшиться.");
+        tweak("netirq", Optional, TR("Без затримки переривань мережі"),
+              TR("У тебе достатньо ядер, тож трохи вище навантаження на CPU не завадить, а затримка трохи зменшиться."));
     else if (Available("netirq") && !On("netirq"))
-        add(NotForYou, "Модерація переривань мережі", "На процесорі з 4 ядрами і менше краще не вимикати — "
-            "навантаження на CPU зросте, а виграш мізерний.");
+        add(NotForYou, TR("Модерація переривань мережі"), TR("На процесорі з 4 ядрами і менше краще не вимикати — "
+            "навантаження на CPU зросте, а виграш мізерний."));
     if (isFn)
-        add(Optional, "Перевір регіон Fortnite",
-            "Вибери в грі регіон із найменшим пінгом — це реально знижує пінг у матчі.", OpenPage, "", "fortnite");
+        add(Optional, TR("Перевір регіон Fortnite"),
+            TR("Вибери в грі регіон із найменшим пінгом — це реально знижує пінг у матчі."), OpenPage, "", "fortnite");
     else
-        add(Optional, "Регіон серверів у грі",
-            "Вибери в налаштуваннях гри найближчий регіон/сервер — це реально знижує пінг у матчі.");
+        add(Optional, TR("Регіон серверів у грі"),
+            TR("Вибери в налаштуваннях гри найближчий регіон/сервер — це реально знижує пінг у матчі."));
 
     // --- Живлення / процесор ---
     if (laptop) {
         if (s.onBattery)
-            add(NotForYou, "Схема «Максимальна продуктивність» від батареї",
-                "Ноутбук зараз від батареї: схема максимальної продуктивності сильно скоротить час роботи. "
-                "Підключи зарядку для гри — тоді вмикай.");
+            add(NotForYou, TR("Схема «Максимальна продуктивність» від батареї"),
+                TR("Ноутбук зараз від батареї: схема максимальної продуктивності сильно скоротить час роботи. "
+                "Підключи зарядку для гри — тоді вмикай."));
         else
-            tweak("powerplan", Recommended, "Схема живлення «Максимальна продуктивність»",
-                  "Ноутбук від мережі — процесор не скидатиме частоту під час гри. Вимкни, коли працюєш від батареї.");
+            tweak("powerplan", Recommended, TR("Схема живлення «Максимальна продуктивність»"),
+                  TR("Ноутбук від мережі — процесор не скидатиме частоту під час гри. Вимкни, коли працюєш від батареї."));
         if (Available("cores") && !On("cores"))
-            add(NotForYou, "Тримати всі ядра активними",
-                "На ноутбуці це підвищує температуру; гарячий процесор скидає частоту — FPS може навіть впасти.");
+            add(NotForYou, TR("Тримати всі ядра активними"),
+                TR("На ноутбуці це підвищує температуру; гарячий процесор скидає частоту — FPS може навіть впасти."));
     } else {
-        tweak("powerplan", Recommended, "Схема живлення «Максимальна продуктивність»",
-              "На стаціонарному ПК мінусів немає: процесор завжди готовий до піку навантаження.");
-        tweak("cores", Optional, "Тримати всі ядра активними",
-              "Менше мікрофризів, коли гра раптово навантажує процесор.");
+        tweak("powerplan", Recommended, TR("Схема живлення «Максимальна продуктивність»"),
+              TR("На стаціонарному ПК мінусів немає: процесор завжди готовий до піку навантаження."));
+        tweak("cores", Optional, TR("Тримати всі ядра активними"),
+              TR("Менше мікрофризів, коли гра раптово навантажує процесор."));
     }
 
     // --- Таймер ---
     if (lb::GlobalTimerSupported())
-        tweak("globaltimer", Recommended, "Глобальний Timer Resolution",
-              "У Windows 11 без цього точний таймер KairoBoost не діє на гру.");
+        tweak("globaltimer", Recommended, TR("Глобальний Timer Resolution"),
+              TR("У Windows 11 без цього точний таймер KairoBoost не діє на гру."));
     else
-        add(Optional, "Timer Resolution на Windows 10",
-            "На Windows 10 (2004+) точний таймер діє лише на процес, що його задав, тож на гру ефект менший. "
-            "Сама гра зазвичай і так просить точний таймер.");
+        add(Optional, TR("Timer Resolution на Windows 10"),
+            TR("На Windows 10 (2004+) точний таймер діє лише на процес, що його задав, тож на гру ефект менший. "
+            "Сама гра зазвичай і так просить точний таймер."));
 
     // --- Відеокарта ---
     if (s.Hybrid() && s.fortniteFound)
-        tweak("fn_gpu", Critical, G + " на дискретній відеокарті",
-              "У тебе дві відеокарти (вбудована і дискретна). Без цього Windows може запустити гру на слабкій "
-              "вбудованій — FPS падає в рази.");
+        tweak("fn_gpu", Critical, G + TR(" на дискретній відеокарті"),
+              TR("У тебе дві відеокарти (вбудована і дискретна). Без цього Windows може запустити гру на слабкій "
+              "вбудованій — FPS падає в рази."));
     else if (s.fortniteFound)
-        tweak("fn_gpu", Optional, G + " на потужній відеокарті", "Гарантує, що гра завжди йде на основній відеокарті.");
+        tweak("fn_gpu", Optional, G + TR(" на потужній відеокарті"), TR("Гарантує, що гра завжди йде на основній відеокарті."));
     if (s.HasNvidia())
-        add(Recommended, "Увімкни NVIDIA Reflex у грі",
-            (isFn ? std::string("Fortnite → Налаштування → Відео → «NVIDIA Reflex» → «Увімк. + прискорення». ")
-                  : "У налаштуваннях графіки " + G + " знайди «NVIDIA Reflex» і вибери «Увімк. + прискорення» (якщо гра підтримує). ") +
-            "Мінус 10–30 мс затримки вводу. "
-            "Програма змінити це не може — тільки в грі.");
+        add(Recommended, TR("Увімкни NVIDIA Reflex у грі"),
+            (isFn ? std::string(TR("Fortnite → Налаштування → Відео → «NVIDIA Reflex» → «Увімк. + прискорення». "))
+                  : TR("У налаштуваннях графіки ") + G + TR(" знайди «NVIDIA Reflex» і вибери «Увімк. + прискорення» (якщо гра підтримує). ")) +
+            TR("Мінус 10–30 мс затримки вводу. "
+            "Програма змінити це не може — тільки в грі."));
     else if (s.HasAmdDedicated())
-        add(Recommended, "Увімкни AMD Anti-Lag",
-            "AMD Software → Ігри → " + G + " → Radeon Anti-Lag. Зменшує затримку вводу.");
-    if (s.build >= 22621) tweak("winopt", Recommended, "Оптимізації для віконних ігор",
-                                "Windows 11: менша затримка, якщо граєш у «вікні без рамки».");
+        add(Recommended, TR("Увімкни AMD Anti-Lag"),
+            TR("AMD Software → Ігри → ") + G + TR(" → Radeon Anti-Lag. Зменшує затримку вводу."));
+    if (s.build >= 22621) tweak("winopt", Recommended, TR("Оптимізації для віконних ігор"),
+                                TR("Windows 11: менша затримка, якщо граєш у «вікні без рамки»."));
     if (s.HasDiscrete() && !weakGpu && s.build >= 19041)
-        tweak("hags", Optional, "Апаратне планування GPU",
-              "Сучасна відеокарта — зазвичай трохи знижує затримку. Якщо з'являться фризи, вимкни.");
+        tweak("hags", Optional, TR("Апаратне планування GPU"),
+              TR("Сучасна відеокарта — зазвичай трохи знижує затримку. Якщо з'являться фризи, вимкни."));
     else if (!s.gpus.empty() && Available("hags") && !On("hags"))
-        add(NotForYou, "Апаратне планування GPU",
-            "Для вбудованої або старої відеокарти користі майже немає, а ризик фризів є.");
-    tweak("gamedvr", Recommended, "Вимкни фоновий запис ігрової панелі",
-          "Запис у фоні з'їдає ресурси відеокарти і диска.");
+        add(NotForYou, TR("Апаратне планування GPU"),
+            TR("Для вбудованої або старої відеокарти користі майже немає, а ризик фризів є."));
+    tweak("gamedvr", Recommended, TR("Вимкни фоновий запис ігрової панелі"),
+          TR("Запис у фоні з'їдає ресурси відеокарти і диска."));
 
     // --- Fortnite: налаштування гри ---
     if (!isFn) {
-        add(Recommended, "Налаштування в самій грі (" + G + ")", game::Current().tip);
+        add(Recommended, TR("Налаштування в самій грі (") + G + ")", TR(game::Current().tip));
     } else if (s.fnSettingsFound) {
         bool needMax = (!s.fnPerf && (weakGpu || weakCpu)) || s.fnVsync || !s.fnFullscreen;
         std::string what;
-        if (!s.fnPerf && (weakGpu || weakCpu)) what += "режим продуктивності (твоєму ПК він дасть найбільший приріст FPS); ";
-        if (s.fnVsync) what += "VSync вимкнути (додає затримку вводу); ";
-        if (!s.fnFullscreen) what += "повноекранний режим (менша затримка, ніж у вікні без рамки); ";
+        if (!s.fnPerf && (weakGpu || weakCpu)) what += TR("режим продуктивності (твоєму ПК він дасть найбільший приріст FPS); ");
+        if (s.fnVsync) what += TR("VSync вимкнути (додає затримку вводу); ");
+        if (!s.fnFullscreen) what += TR("повноекранний режим (менша затримка, ніж у вікні без рамки); ");
         if (needMax)
-            add(Critical, "Налаштування Fortnite для макс. FPS", "Рекомендую: " + what + "Гра має бути закрита.",
+            add(Critical, TR("Налаштування Fortnite для макс. FPS"), TR("Рекомендую: ") + what + TR("Гра має бути закрита."),
                 FortniteMaxFps);
         else
-            add(Good, "Налаштування Fortnite", "VSync вимкнено, повноекранний режим, продуктивність — усе як треба.");
+            add(Good, TR("Налаштування Fortnite"), TR("VSync вимкнено, повноекранний режим, продуктивність — усе як треба."));
         if (s.fnFps && s.refreshMax && s.fnFps < (int)s.refreshMax) {
-            snprintf(b, sizeof(b), "У грі стоїть обмеження %d FPS, а монітор %u Гц. Підніми ліміт до %u або вище.",
+            snprintf(b, sizeof(b), TR("У грі стоїть обмеження %d FPS, а монітор %u Гц. Підніми ліміт до %u або вище."),
                      s.fnFps, s.refreshMax, s.refreshMax);
-            add(Recommended, "Обмеження FPS нижче частоти монітора", b, OpenPage, "", "fortnite");
+            add(Recommended, TR("Обмеження FPS нижче частоти монітора"), b, OpenPage, "", "fortnite");
         }
     } else if (s.fortniteFound) {
-        add(Optional, "Налаштування Fortnite", "Запусти Fortnite хоча б раз — тоді порадник перевірить налаштування гри.");
+        add(Optional, TR("Налаштування Fortnite"), TR("Запусти Fortnite хоча б раз — тоді порадник перевірить налаштування гри."));
     }
     if (!game::CurrentExes().empty())
-        tweak("fn_priority", Recommended, "Високий пріоритет CPU для " + G,
-              G + " отримує процесор першим — менше просідань FPS через фонові програми.");
+        tweak("fn_priority", Recommended, TR("Високий пріоритет CPU для ") + G,
+              G + TR(" отримує процесор першим — менше просідань FPS через фонові програми."));
     if (weakCpu)
-        tweak("sysresp", Recommended, "Мінімум ресурсів для фону",
-              "На процесорі з 4 ядрами і менше кожен відсоток CPU для гри помітний.");
+        tweak("sysresp", Recommended, TR("Мінімум ресурсів для фону"),
+              TR("На процесорі з 4 ядрами і менше кожен відсоток CPU для гри помітний."));
     else
-        tweak("sysresp", Optional, "Мінімум ресурсів для фону", "Невеликий плюс для гри.");
-    tweak("mmcss", Optional, "Пріоритет MMCSS для ігор", "Менше ризику фризів звуку під навантаженням.");
+        tweak("sysresp", Optional, TR("Мінімум ресурсів для фону"), TR("Невеликий плюс для гри."));
+    tweak("mmcss", Optional, TR("Пріоритет MMCSS для ігор"), TR("Менше ризику фризів звуку під навантаженням."));
 
     // --- Пам'ять ---
     if (s.ramSpeed && s.ramRatedSpeed && s.ramSpeed + 100 < s.ramRatedSpeed) {
         snprintf(b, sizeof(b),
-                 "Пам'ять працює на %d МТ/с, а модулі розраховані на %d. Увімкни XMP (Intel) або EXPO (AMD) у BIOS — "
-                 "це +5–15%% FPS в іграх без жодного ризику.",
+                 TR("Пам'ять працює на %d МТ/с, а модулі розраховані на %d. Увімкни XMP (Intel) або EXPO (AMD) у BIOS — "
+                 "це +5–15%% FPS в іграх без жодного ризику."),
                  s.ramSpeed, s.ramRatedSpeed);
-        add(Critical, "Пам'ять працює повільніше, ніж може", b);
+        add(Critical, TR("Пам'ять працює повільніше, ніж може"), b);
     } else if ((s.ramType == 4 && s.ramSpeed && s.ramSpeed <= 2666) || (s.ramType == 5 && s.ramSpeed && s.ramSpeed <= 4800)) {
         snprintf(b, sizeof(b),
-                 "Пам'ять DDR%d працює на %d МТ/с — це базова частота. Якщо твої модулі швидші (дивись на наклейці), "
-                 "увімкни XMP/EXPO у BIOS: +5–15%% FPS.",
+                 TR("Пам'ять DDR%d працює на %d МТ/с — це базова частота. Якщо твої модулі швидші (дивись на наклейці), "
+                 "увімкни XMP/EXPO у BIOS: +5–15%% FPS."),
                  s.ramType, s.ramSpeed);
-        add(Recommended, "Перевір XMP / EXPO у BIOS", b);
+        add(Recommended, TR("Перевір XMP / EXPO у BIOS"), b);
     }
     if (s.ramModules == 1 && !laptop)
-        add(Recommended, "Одна планка пам'яті",
-            "З одним модулем пам'ять працює в одноканальному режимі — FPS в іграх може бути на 10–20% нижчим. "
-            "Дві однакові планки дають двоканальний режим.");
+        add(Recommended, TR("Одна планка пам'яті"),
+            TR("З одним модулем пам'ять працює в одноканальному режимі — FPS в іграх може бути на 10–20% нижчим. "
+            "Дві однакові планки дають двоканальний режим."));
     if (s.ramMb && s.ramMb < 12 * 1024)
-        add(Recommended, "Мало оперативної пам'яті",
-            "Менше 12 ГБ: увімкни автоочистку ОЗУ «коли вільної пам'яті менше 20%» і закривай браузер перед грою.",
+        add(Recommended, TR("Мало оперативної пам'яті"),
+            TR("Менше 12 ГБ: увімкни автоочистку ОЗУ «коли вільної пам'яті менше 20%» і закривай браузер перед грою."),
             OpenPage, "", "ram");
     else if (s.ramMb)
-        add(Good, "Обсяг пам'яті", "Пам'яті достатньо — часта очистка ОЗУ не потрібна.");
+        add(Good, TR("Обсяг пам'яті"), TR("Пам'яті достатньо — часта очистка ОЗУ не потрібна."));
 
     // --- Диск ---
     if (s.diskKnown && !s.systemSsd) {
-        add(Recommended, "Системний диск — HDD",
-            "Ігри на HDD довго вантажаться і можуть фризити під час підвантаження карти. SSD — найкраще оновлення.");
+        add(Recommended, TR("Системний диск — HDD"),
+            TR("Ігри на HDD довго вантажаться і можуть фризити під час підвантаження карти. SSD — найкраще оновлення."));
         if (Available("sysmain") && !On("sysmain"))
-            add(NotForYou, "Вимкнення SysMain", "На HDD SysMain пришвидшує запуск програм — не вимикай.");
+            add(NotForYou, TR("Вимкнення SysMain"), TR("На HDD SysMain пришвидшує запуск програм — не вимикай."));
     }
     if (s.freeDiskGb && s.freeDiskGb < 20) {
-        snprintf(b, sizeof(b), "На системному диску лише %llu ГБ вільно. Звільни хоча б 20–30 ГБ — Windows і гра "
-                               "потребують місця для кешу та оновлень.", s.freeDiskGb);
-        add(Recommended, "Мало місця на диску", b);
+        snprintf(b, sizeof(b), TR("На системному диску лише %llu ГБ вільно. Звільни хоча б 20–30 ГБ — Windows і гра "
+                               "потребують місця для кешу та оновлень."), s.freeDiskGb);
+        add(Recommended, TR("Мало місця на диску"), b);
     }
 
     // Сортування за важливістю

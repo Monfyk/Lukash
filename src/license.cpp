@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "license.h"
 
 #include "core.h"
@@ -157,7 +158,7 @@ bool Activate(const std::string& key, std::string& error) {
     Tier t;
     unsigned serial;
     if (!Verify(key, t, serial)) {
-        error = "Ключ недійсний. Перевір, чи скопійовано його повністю.";
+        error = TR("Ключ недійсний. Перевір, чи скопійовано його повністю.");
         return false;
     }
     RegSet("Key", key);

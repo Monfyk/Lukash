@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "games.h"
 
 #include "core.h"
@@ -101,9 +102,9 @@ bool IsFortnite() { return std::string(Current().id) == "fortnite"; }
 
 std::string DisplayName() {
     const Profile& p = Current();
-    if (std::string(p.id) != "custom") return p.name;
+    if (std::string(p.id) != "custom") return TR(p.name);
     auto ex = CurrentExes();
-    if (ex.empty()) return "гра";
+    if (ex.empty()) return TR("гра");
     std::string n = ex[0];
     if (n.size() > 4 && ToLowerExt(n)) n = n.substr(0, n.size() - 4);
     return n;

@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "fortnite.h"
 
 #include <cstdio>
@@ -126,11 +127,11 @@ bool HasSettingsBackup() { return lb::FileExists(SettingsPath() + ".kairo-backup
 bool WriteSettings(int fpsLimit, bool vsync, bool performanceMode, bool fullscreen, bool lowGraphics) {
     std::string f = SettingsPath();
     if (f.empty() || !lb::FileExists(f)) {
-        lb::Log("[!] Не знайдено GameUserSettings.ini — запусти Fortnite хоча б раз");
+        lb::Log(TR("[!] Не знайдено GameUserSettings.ini — запусти Fortnite хоча б раз"));
         return false;
     }
     if (IsRunning()) {
-        lb::Log("[!] Закрий Fortnite: під час виходу гра перезапише налаштування");
+        lb::Log(TR("[!] Закрий Fortnite: під час виходу гра перезапише налаштування"));
         return false;
     }
     std::string bak = f + ".kairo-backup";
@@ -172,10 +173,10 @@ bool WriteSettings(int fpsLimit, bool vsync, bool performanceMode, bool fullscre
     if (lowGraphics)
         for (const char* k : kLowSg) ok = ok && WritePrivateProfileStringA(kSgSection, k, "0", f.c_str());
     if (attr & FILE_ATTRIBUTE_READONLY) SetFileAttributesA(f.c_str(), attr);
-    lb::Log("[%s] Налаштування Fortnite: FPS %s, VSync %s, режим продуктивності %s%s%s", ok ? "OK" : "ПОМИЛКА",
-            fpsLimit ? std::to_string(fpsLimit).c_str() : "без обмеження", vsync ? "увімк" : "вимк",
-            performanceMode ? "увімк" : "вимк", fullscreen ? ", повноекранний режим" : "",
-            lowGraphics ? ", мінімальна графіка" : "");
+    lb::Log(TR("[%s] Налаштування Fortnite: FPS %s, VSync %s, режим продуктивності %s%s%s"), ok ? "OK" : TR("ПОМИЛКА"),
+            fpsLimit ? std::to_string(fpsLimit).c_str() : TR("без обмеження"), vsync ? TR("увімк") : TR("вимк"),
+            performanceMode ? TR("увімк") : TR("вимк"), fullscreen ? TR(", повноекранний режим") : "",
+            lowGraphics ? TR(", мінімальна графіка") : "");
     return ok;
 }
 
@@ -184,7 +185,7 @@ bool RestoreSettingsBackup() {
     if (!lb::FileExists(bak)) return false;
     SetFileAttributesA(f.c_str(), FILE_ATTRIBUTE_NORMAL);
     bool ok = CopyFileA(bak.c_str(), f.c_str(), FALSE) && DeleteFileA(bak.c_str());
-    lb::Log("[%s] Налаштування Fortnite відновлено з копії", ok ? "OK" : "ПОМИЛКА");
+    lb::Log(TR("[%s] Налаштування Fortnite відновлено з копії"), ok ? "OK" : TR("ПОМИЛКА"));
     return ok;
 }
 
@@ -214,12 +215,12 @@ int CleanLogs() {
     std::string la = lb::GetEnv("LOCALAPPDATA");
     if (la.empty()) return 0;
     if (IsRunning()) {
-        lb::Log("[!] Закрий Fortnite перед очищенням");
+        lb::Log(TR("[!] Закрий Fortnite перед очищенням"));
         return 0;
     }
     std::string base = la + "\\FortniteGame\\Saved\\";
     int n = DeleteFilesIn(base + "Logs") + DeleteFilesIn(base + "Crashes");
-    lb::Log("[OK] Видалено файлів логів і звітів про збої Fortnite: %d", n);
+    lb::Log(TR("[OK] Видалено файлів логів і звітів про збої Fortnite: %d"), n);
     return n;
 }
 

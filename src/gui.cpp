@@ -1,4 +1,5 @@
 // KairoBoost — графічна версія (Dear ImGui + DirectX 11)
+#include "i18n.h"
 #include "core.h"
 #include "fortnite.h"
 #include "tweaks.h"
@@ -320,7 +321,7 @@ struct App {
     std::vector<std::string> ramExclude = {"FortniteClient-Win64-Shipping.exe", "EasyAntiCheat_EOS.exe",
                                            "audiodg.exe", "obs64.exe", "Discord.exe"};
     char ramNewExclude[128] = "";
-    std::string ramLastText = "ще не виконувалась";
+    std::string ramLastText = TR("ще не виконувалась");
     ULONGLONG ramLastTick = 0;
     ULONGLONG ramCheckTick = 0;
     std::atomic<LONGLONG> ramLastFreed{0};
@@ -361,6 +362,12 @@ static const char* kFpsNames[] = {"Без обмеження", "60", "120", "144
 static const int kHours[] = {1, 2, 4, 6, 12};
 static const char* kHoursNames[] = {"Раз на 1 годину", "Раз на 2 години", "Раз на 4 години", "Раз на 6 годин",
                                     "Раз на 12 годин"};
+// Перекладений список для ImGui::Combo
+static std::vector<const char*> TrList(const char* const* items, int n) {
+    std::vector<const char*> v(n);
+    for (int i = 0; i < n; ++i) v[i] = TR(items[i]);
+    return v;
+}
 
 static void AddLog(const std::string& s) {
     std::lock_guard<std::mutex> l(g_app->logMutex);
@@ -406,6 +413,7 @@ static void SaveSettings(const App& a) {
     put("CloseToTray", a.closeToTray ? "1" : "0");
     put("Theme", std::to_string(a.theme));
     put("Accent", std::to_string(a.accentIdx));
+    put("Lang", i18n::Code(i18n::GetLang()));
     char ac[64];
     snprintf(ac, sizeof(ac), "%.3f %.3f %.3f", a.accentCustom[0], a.accentCustom[1], a.accentCustom[2]);
     put("AccentCustom", ac);
@@ -452,6 +460,10 @@ static void LoadSettings(App& a) {
     if ((v = get("KeyInterval")) != "\x01") a.kbInterval = std::clamp(atoi(v.c_str()), 5, 500);
     if ((v = get("CloseToTray")) != "\x01") a.closeToTray = v == "1";
     if ((v = get("Theme")) != "\x01") a.theme = std::clamp(atoi(v.c_str()), 0, (int)ThemeCount - 1);
+    if ((v = get("Lang")) != "\x01") {
+        int l = i18n::FromCode(v.c_str());
+        if (l >= 0) i18n::SetLang(l);
+    }
     if ((v = get("Accent")) != "\x01") a.accentIdx = std::clamp(atoi(v.c_str()), -1, (int)IM_ARRAYSIZE(kAccents) - 1);
     if ((v = get("AccentCustom")) != "\x01")
         sscanf(v.c_str(), "%f %f %f", &a.accentCustom[0], &a.accentCustom[1], &a.accentCustom[2]);
@@ -467,7 +479,18 @@ static void LoadSettings(App& a) {
 
 static float S(float v) { return v * g_dpi * g_ui; }
 
+// Ширина кнопки не менша за текст (переклади бувають довшими за українські)
+static ImVec2 FitSize(const char* label, ImVec2 size) {
+    if (size.x > 0) {
+        float need = ImGui::CalcTextSize(label, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2 + S(6);
+        size.x = std::max(size.x, need);
+    }
+    return size;
+}
+static bool FitButton(const char* label, ImVec2 size) { return ImGui::Button(label, FitSize(label, size)); }
+
 static bool AccentButton(const char* label, ImVec2 size, ImVec4 color = kAccent) {
+    size = FitSize(label, size);
     ImGui::PushStyleColor(ImGuiCol_Button, color);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(std::min(color.x + 0.08f, 1.f),
                                                           std::min(color.y + 0.08f, 1.f),
@@ -637,7 +660,7 @@ static void RamScheduler(App& a) {
     }
     if (a.ramRequest && !a.ramTask.running) {
         a.ramRequest = false;
-        lb::Log("Гру запущено — звільняю пам'ять фонових програм");
+        lb::Log(TR("Гру запущено — звільняю пам'ять фонових програм"));
         StartRamClean(a, false);  // кеш файлів гри не чіпаємо, щоб не сповільнити завантаження
         return;
     }
@@ -650,7 +673,7 @@ static void RamScheduler(App& a) {
         int freePct = 100 - (int)m.load;
         bool cooldown = a.ramLastTick && now - a.ramLastTick < 5 * 60 * 1000ULL;
         if (freePct < a.ramFreePct && !cooldown) {
-            lb::Log("Вільної пам'яті %d%% — запускаю автоматичну очистку", freePct);
+            lb::Log(TR("Вільної пам'яті %d%% — запускаю автоматичну очистку"), freePct);
             StartRamClean(a);
         }
     } else if (a.ramMode == 2) {
@@ -698,7 +721,7 @@ static void StartPingList(App& a, const std::vector<std::pair<std::string, std::
             n = a.live.size();
             for (auto& lt : a.live) targets.push_back(lt.target);
         }
-        lb::Log("Тест мережі: %d серверів по %d запитів", (int)n, count);
+        lb::Log(TR("Тест мережі: %d серверів по %d запитів"), (int)n, count);
         std::vector<std::thread> workers;
         for (size_t i = 0; i < n; ++i) {
             workers.emplace_back([&a, i, t = targets[i], count] {
@@ -723,7 +746,7 @@ static void StartPingList(App& a, const std::vector<std::pair<std::string, std::
                 best = i;
         }
         if (best >= 0)
-            lb::Log("Найкращий: %s (%.0f мс)", a.live[best].label.empty() ? a.live[best].target.c_str()
+            lb::Log(TR("Найкращий: %s (%.0f мс)"), a.live[best].label.empty() ? a.live[best].target.c_str()
                                                                            : a.live[best].label.c_str(),
                     a.live[best].result.avg);
     });
@@ -737,7 +760,7 @@ static void StartPing(App& a) {
 
 static void StartFortnitePing(App& a) {
     std::vector<std::pair<std::string, std::string>> list;
-    for (auto& r : fn::Regions()) list.push_back({r.host, std::string(r.name) + " (" + r.code + ")"});
+    for (auto& r : fn::Regions()) list.push_back({r.host, std::string(TR(r.name)) + " (" + r.code + ")"});
     StartPingList(a, list, true);
 }
 
@@ -751,7 +774,7 @@ static void RunBenchmark(App& a) {
             a.sleepStats = s;
             a.hasSleep = true;
         }
-        lb::Log("Sleep(1): сер %.3f мс, мін %.3f, макс %.3f", s.avg, s.min, s.max);
+        lb::Log(TR("Sleep(1): сер %.3f мс, мін %.3f, макс %.3f"), s.avg, s.min, s.max);
     });
 }
 
@@ -770,15 +793,15 @@ static void TweakCard(App& a, size_t idx, float width) {
     BeginCard(t.id, ImVec2(width, S(215)));
     if (unavailable) ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.55f);
 
-    Pill(t.category == tw::Input ? "Ввід" : tw::CategoryName(t.category), CategoryColor(t.category));
+    Pill(t.category == tw::Input ? TR("Ввід") : tw::CategoryName(t.category), CategoryColor(t.category));
     if (t.reboot || t.gameRestart) {
         ImGui::SameLine();
-        Pill(t.reboot ? "рестарт ПК" : "перезапуск гри", kMuted);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Почне діяти %s", tw::EffectText(t));
+        Pill(t.reboot ? TR("рестарт ПК") : TR("перезапуск гри"), kMuted);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(TR("Почне діяти %s"), tw::EffectText(t));
     } else {
         ImGui::SameLine();
-        Pill("одразу", Fade(kGood, 0.9f));
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Діє одразу після ввімкнення");
+        Pill(TR("одразу"), Fade(kGood, 0.9f));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(TR("Діє одразу після ввімкнення"));
     }
     ImGui::SameLine(ImGui::GetContentRegionMax().x - S(46));
     ImGui::BeginDisabled(busy || unavailable);
@@ -795,28 +818,28 @@ static void TweakCard(App& a, size_t idx, float width) {
 
     ImGui::Dummy(ImVec2(0, S(4)));
     ImGui::PushFont(g_fontBold);
-    ImGui::TextWrapped("%s", t.name);
+    ImGui::TextWrapped("%s", TR(t.name));
     ImGui::PopFont();
-    HelpText(t.desc);
+    HelpText(TR(t.desc));
 
     // Нижній рядок — притиснутий до низу картки
     float bottomY = ImGui::GetWindowHeight() - S(14) - ImGui::GetTextLineHeight();
     if (ImGui::GetCursorPosY() < bottomY) ImGui::SetCursorPosY(bottomY);
     if (unavailable) {
-        ImGui::TextColored(kWarn, "%s", st.unavailable.c_str());
+        ImGui::TextColored(kWarn, "%s", TR(st.unavailable.c_str()));
     } else if (pending) {
-        ImGui::TextColored(kAccent2, "Застосовую...");
+        ImGui::TextColored(kAccent2, TR("Застосовую..."));
     } else {
-        ImGui::TextColored(kText, "Коли не варто?");
+        ImGui::TextColored(kText, TR("Коли не варто?"));
         if (ImGui::IsItemHovered()) {
             ImGui::BeginTooltip();
             ImGui::PushTextWrapPos(S(320));
-            ImGui::TextUnformatted(t.caution);
+            ImGui::TextUnformatted(TR(t.caution));
             ImGui::PopTextWrapPos();
             ImGui::EndTooltip();
         }
         if (t.recommended) {
-            const char* rec = "рекомендовано";
+            const char* rec = TR("рекомендовано");
             ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(rec).x);
             ImGui::TextColored(kGood, "%s", rec);
         }
@@ -856,13 +879,13 @@ static int DrawPingTable(App& a) {
             bestIdx = i;
         }
     if (ImGui::BeginTable("res", 7, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
-        ImGui::TableSetupColumn("Сервер", 0, 3.0f);
-        ImGui::TableSetupColumn("Мін", 0, 1.0f);
-        ImGui::TableSetupColumn("Сер", 0, 1.0f);
-        ImGui::TableSetupColumn("Макс", 0, 1.0f);
-        ImGui::TableSetupColumn("Джитер", 0, 1.0f);
-        ImGui::TableSetupColumn("Втрати", 0, 1.0f);
-        ImGui::TableSetupColumn("Графік", 0, 3.0f);
+        ImGui::TableSetupColumn(TR("Сервер"), 0, 3.0f);
+        ImGui::TableSetupColumn(TR("Мін"), 0, 1.0f);
+        ImGui::TableSetupColumn(TR("Сер"), 0, 1.0f);
+        ImGui::TableSetupColumn(TR("Макс"), 0, 1.0f);
+        ImGui::TableSetupColumn(TR("Джитер"), 0, 1.0f);
+        ImGui::TableSetupColumn(TR("Втрати"), 0, 1.0f);
+        ImGui::TableSetupColumn(TR("Графік"), 0, 3.0f);
         ImGui::TableHeadersRow();
         for (int i = 0; i < (int)a.live.size(); ++i) {
             auto& lt = a.live[i];
@@ -877,8 +900,8 @@ static int DrawPingTable(App& a) {
             if (!lt.label.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", lt.target.c_str());
             bool unresolved = lt.done && !lt.result.resolved;
             if (avg <= 0) {
-                const char* why = unresolved ? "адресу не знайдено"
-                                             : (lt.samples.empty() ? "очікую..." : "немає відповіді");
+                const char* why = unresolved ? TR("адресу не знайдено")
+                                             : (lt.samples.empty() ? TR("очікую...") : TR("немає відповіді"));
                 for (int c = 0; c < 4; ++c) {
                     ImGui::TableNextColumn();
                     ImGui::TextColored(kMuted, "--");
@@ -934,7 +957,7 @@ static std::string BestPingText(App& a) {
         if (avg > 0 && lt.Score() < bs) {
             bs = lt.Score();
             char b[32];
-            snprintf(b, sizeof(b), "%.0f мс", avg);
+            snprintf(b, sizeof(b), TR("%.0f мс"), avg);
             best = b;
         }
     }
@@ -946,15 +969,15 @@ static std::string BestPingText(App& a) {
 // ---------------------------------------------------------------------------
 
 static void PageHomeUi(App& a) {
-    Title("Головна", KB_ED("Timer Resolution, оптимізація Windows і мережі для Fortnite — в одній програмі.",
-                           "Timer Resolution, оптимізація Windows і мережі для ігор — в одній програмі."));
+    Title(TR("Головна"), KB_ED(TR("Timer Resolution, оптимізація Windows і мережі для Fortnite — в одній програмі."),
+                           TR("Timer Resolution, оптимізація Windows і мережі для ігор — в одній програмі.")));
 #if KB_IS_SALE
     {
         lic::Status ls = lic::Get();
         if (ls.trial && ls.keyTier != lic::Pro) {
             char b[512];
-            snprintf(b, sizeof(b), "Пробний період Pro: залишилось днів — %d. Потім відкритими лишаться функції %s.",
-                     ls.trialDaysLeft, ls.keyTier == lic::Standard ? "Standard" : "твоєї ліцензії");
+            snprintf(b, sizeof(b), TR("Пробний період Pro: залишилось днів — %d. Потім відкритими лишаться функції %s."),
+                     ls.trialDaysLeft, ls.keyTier == lic::Standard ? "Standard" : TR("твоєї ліцензії"));
             InfoBox(b, kFortnite);
             ImGui::Spacing();
         }
@@ -965,32 +988,32 @@ static void PageHomeUi(App& a) {
     lb::TimerQuery(coarsest, finest, current);
     lb::MemInfo mem = lb::GetMemInfo();
     char v1[64], v2[64], v3[64];
-    snprintf(v1, sizeof(v1), "%.3f мс", current / 10000.0);
+    snprintf(v1, sizeof(v1), TR("%.3f мс"), current / 10000.0);
     snprintf(v2, sizeof(v2), "%lu%%", mem.load);
     bool gameOn = a.gameTask.running;
     DWORD pid = a.gamePid;
-    snprintf(v3, sizeof(v3), "%s", gameOn ? (pid ? "У ГРІ" : "ЧЕКАЮ") : "ВИМК");
+    snprintf(v3, sizeof(v3), "%s", gameOn ? (pid ? TR("У ГРІ") : TR("ЧЕКАЮ")) : TR("ВИМК"));
     std::string best = BestPingText(a);
 
     float avail = ImGui::GetContentRegionAvail().x;
     float sp = ImGui::GetStyle().ItemSpacing.x;
     float w = (avail - sp * 3) / 4;
     ImVec4 resColor = current <= 5100 ? kGood : (current <= 10000 ? kWarn : kBad);
-    StatCard("c1", "Роздільність таймера", v1, resColor, current <= 5100 ? "Максимальна точність" : "Стандартна", w);
+    StatCard("c1", TR("Роздільність таймера"), v1, resColor, current <= 5100 ? TR("Максимальна точність") : TR("Стандартна"), w);
     ImGui::SameLine();
     char memHint[64];
-    snprintf(memHint, sizeof(memHint), "Вільно %.1f з %.1f ГБ", mem.avail / 1073741824.0, mem.total / 1073741824.0);
-    StatCard("c2", "Оперативна пам'ять", v2, mem.load < 70 ? kAccent2 : (mem.load < 85 ? kWarn : kBad), memHint, w);
+    snprintf(memHint, sizeof(memHint), TR("Вільно %.1f з %.1f ГБ"), mem.avail / 1073741824.0, mem.total / 1073741824.0);
+    StatCard("c2", TR("Оперативна пам'ять"), v2, mem.load < 70 ? kAccent2 : (mem.load < 85 ? kWarn : kBad), memHint, w);
     ImGui::SameLine();
-    StatCard("c3", "Буст", v3, gameOn ? kGood : kMuted, gameOn ? a.gameExe : "Не запущено", w);
+    StatCard("c3", TR("Буст"), v3, gameOn ? kGood : kMuted, gameOn ? a.gameExe : TR("Не запущено"), w);
     ImGui::SameLine();
-    StatCard("c4", "Найкращий пінг", best.c_str(), kAccent, best == "--" ? "Перевір сервери" : "Останній тест", w);
+    StatCard("c4", TR("Найкращий пінг"), best.c_str(), kAccent, best == "--" ? TR("Перевір сервери") : TR("Останній тест"), w);
 
     ImGui::Spacing();
     BeginCard("quick", ImVec2(0, 0));
-    SectionTitle("Буст для гри");
-    HelpText("Програма дочекається запуску гри, триматиме точний таймер, дасть грі високий пріоритет і за "
-             "потреби очистить ОЗУ. Вікно можна згорнути.");
+    SectionTitle(TR("Буст для гри"));
+    HelpText(TR("Програма дочекається запуску гри, триматиме точний таймер, дасть грі високий пріоритет і за "
+             "потреби очистить ОЗУ. Вікно можна згорнути."));
     ImGui::Spacing();
     ImGui::SetNextItemWidth(S(340));
     ImGui::BeginDisabled(gameOn);
@@ -1002,31 +1025,31 @@ static void PageHomeUi(App& a) {
     if (ImGui::Button("Fortnite")) snprintf(a.gameExe, sizeof(a.gameExe), "%s", fn::kExe);
 #endif
     ImGui::EndDisabled();
-    if (ImGui::Checkbox("Згортати KairoBoost, коли гра запущена", &a.minimizeOnGame)) SaveSettings(a);
+    if (ImGui::Checkbox(TR("Згортати KairoBoost, коли гра запущена"), &a.minimizeOnGame)) SaveSettings(a);
     ImGui::SameLine(0, S(24));
-    if (ImGui::Checkbox("Хрестик ховає програму в трей", &a.closeToTray)) SaveSettings(a);
+    if (ImGui::Checkbox(TR("Хрестик ховає програму в трей"), &a.closeToTray)) SaveSettings(a);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Закриття вікна не вимикає KairoBoost — він працює біля годинника.\n"
-                          "Повністю вийти: правою кнопкою по значку в треї → Вихід.");
+        ImGui::SetTooltip(TR("Закриття вікна не вимикає KairoBoost — він працює біля годинника.\n"
+                          "Повністю вийти: правою кнопкою по значку в треї → Вихід."));
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Згорнуте вікно не малюється — програма майже не використовує CPU і відеокарту.");
+        ImGui::SetTooltip(TR("Згорнуте вікно не малюється — програма майже не використовує CPU і відеокарту."));
     ImGui::Spacing();
     if (!gameOn) {
-        if (AccentButton("БУСТ", ImVec2(S(220), S(48)))) StartGameMode(a);
+        if (AccentButton(TR("БУСТ"), ImVec2(S(220), S(48)))) StartGameMode(a);
     } else {
-        if (AccentButton("ЗУПИНИТИ", ImVec2(S(220), S(48)), kBad)) StopGameMode(a);
+        if (AccentButton(TR("ЗУПИНИТИ"), ImVec2(S(220), S(48)), kBad)) StopGameMode(a);
         ImGui::SameLine();
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (S(48) - ImGui::GetTextLineHeight()) * 0.5f);
         if (pid)
-            ImGui::TextColored(kGood, "  Гра запущена (PID %lu) — буст активний", pid);
+            ImGui::TextColored(kGood, TR("  Гра запущена (PID %lu) — буст активний"), pid);
         else
-            ImGui::TextColored(kWarn, "  Чекаю на запуск %s...", a.gameExe);
+            ImGui::TextColored(kWarn, TR("  Чекаю на запуск %s..."), a.gameExe);
     }
     EndCard();
 
     ImGui::Spacing();
     BeginCard("oneclick", ImVec2(0, 0));
-    SectionTitle("Оптимізація в один клік");
+    SectionTitle(TR("Оптимізація в один клік"));
     RefreshTweaks(a);
     int total = 0, on = 0;
     const auto& all = tw::All();
@@ -1035,24 +1058,24 @@ static void PageHomeUi(App& a) {
         ++total;
         if (a.tweakState[i].on) ++on;
     }
-    ImGui::Text("Рекомендовані твіки: увімкнено %d з %d", on, total);
+    ImGui::Text(TR("Рекомендовані твіки: увімкнено %d з %d"), on, total);
     float frac = total ? (float)on / total : 0;
     ImGui::PushStyleColor(ImGuiCol_PlotHistogram, on == total ? kGood : kAccent);
     ImGui::PushStyleColor(ImGuiCol_FrameBg, kPanel2);
     ImGui::ProgressBar(frac, ImVec2(-1, S(8)), "");
     ImGui::PopStyleColor(2);
-    HelpText(KB_ED("Вмикає лише безпечні твіки з позначкою «рекомендовано» (зокрема для Fortnite). Решта — на сторінці ",
-                   "Вмикає лише безпечні твіки з позначкою «рекомендовано» (зокрема для обраної гри). Решта — на сторінці ")
-             "«Твіки». Усе можна вимкнути назад.");
-    if (ImGui::Button("Порадник для мого ПК", ImVec2(S(220), S(40)))) a.page = PageAdvisor;
+    HelpText((std::string(KB_ED(TR("Вмикає лише безпечні твіки з позначкою «рекомендовано» (зокрема для Fortnite). Решта — на сторінці "),
+                               TR("Вмикає лише безпечні твіки з позначкою «рекомендовано» (зокрема для обраної гри). Решта — на сторінці "))) +
+              TR("«Твіки». Усе можна вимкнути назад.")).c_str());
+    if (FitButton(TR("Порадник для мого ПК"), ImVec2(S(220), S(40)))) a.page = PageAdvisor;
     ImGui::SameLine();
     ImGui::BeginDisabled(a.tweakTask.running || on == total);
-    if (AccentButton(on == total ? "Усе вже оптимізовано" : "Оптимізувати", ImVec2(S(220), S(40))))
+    if (AccentButton(on == total ? TR("Усе вже оптимізовано") : TR("Оптимізувати"), ImVec2(S(220), S(40))))
         RunTweakJob(a, "*", [] { tw::ApplyRecommended(true); });
     ImGui::EndDisabled();
     if (a.tweakTask.running) {
         ImGui::SameLine();
-        ImGui::TextColored(kAccent2, "Застосовую...");
+        ImGui::TextColored(kAccent2, TR("Застосовую..."));
     }
     EndCard();
 }
@@ -1074,7 +1097,7 @@ static void StartAnalysis(App& a) {
             a.advList = list;
             a.advReady = true;
         }
-        lb::Log("Порадник: %d порад, з них найважливіших — %d", (int)list.size(), crit);
+        lb::Log(TR("Порадник: %d порад, з них найважливіших — %d"), (int)list.size(), crit);
     });
 }
 
@@ -1142,20 +1165,20 @@ static void RunAdvice(App& a, const adv::Advice& x) {
 }
 
 static void PageAdvisorUi(App& a) {
-    Title("Порадник", "Аналізує саме твій ПК і пояснює, що варто ввімкнути, а що ні. Працює без інтернету.");
+    Title(TR("Порадник"), TR("Аналізує саме твій ПК і пояснює, що варто ввімкнути, а що ні. Працює без інтернету."));
     if (!a.advStarted && !a.tweakTask.running) StartAnalysis(a);
 
     std::lock_guard<std::mutex> l(a.advMutex);
     if (!a.advReady) {
         BeginCard("advwait", ImVec2(0, 0));
-        ImGui::TextColored(kAccent2, a.tweakTask.running ? "Застосовую..." : "Аналізую ПК...");
+        ImGui::TextColored(kAccent2, a.tweakTask.running ? TR("Застосовую...") : TR("Аналізую ПК..."));
         EndCard();
         return;
     }
 
     // --- Твій ПК ---
     BeginCard("advpc", ImVec2(0, 0));
-    SectionTitle("Твій ПК");
+    SectionTitle(TR("Твій ПК"));
     std::string sum = a.advInfo.Summary();
     size_t pos = 0;
     while (pos < sum.size()) {
@@ -1176,16 +1199,16 @@ static void PageAdvisorUi(App& a) {
     }
     ImGui::Spacing();
     ImGui::BeginDisabled(a.advTask.running || a.tweakTask.running);
-    if (ImGui::Button("Перевірити знову", ImVec2(S(180), S(34)))) {
+    if (FitButton(TR("Перевірити знову"), ImVec2(S(180), S(34)))) {
         a.advReady = false;
         a.advStarted = false;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Скопіювати звіт", ImVec2(S(180), S(34)))) {
-        std::string rep = "KairoBoost — звіт про ПК\n\n" + sum + "\nПоради:\n";
+    if (FitButton(TR("Скопіювати звіт"), ImVec2(S(180), S(34)))) {
+        std::string rep = TR("KairoBoost — звіт про ПК\n\n") + sum + TR("\nПоради:\n");
         for (auto& x : a.advList) rep += std::string("[") + adv::LevelName(x.level) + "] " + x.title + " — " + x.text + "\n";
         CopyToClipboard(rep);
-        lb::Log("[OK] Звіт скопійовано в буфер обміну");
+        lb::Log(TR("[OK] Звіт скопійовано в буфер обміну"));
     }
     ImGui::SameLine();
     int todo = 0;
@@ -1195,7 +1218,7 @@ static void PageAdvisorUi(App& a) {
             ++todo;
     ImGui::BeginDisabled(todo == 0);
     char btn[64];
-    snprintf(btn, sizeof(btn), todo ? "Застосувати важливе (%d)" : "Усе важливе застосовано", todo);
+    snprintf(btn, sizeof(btn), todo ? TR("Застосувати важливе (%d)") : TR("Усе важливе застосовано"), todo);
     if (AccentButton(btn, ImVec2(S(260), S(34)))) {
         std::vector<adv::Advice> list;
         for (auto& x : a.advList)
@@ -1216,7 +1239,7 @@ static void PageAdvisorUi(App& a) {
         a.advStarted = false;
     }
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Вмикає всі поради «Найважливіше» і «Рекомендовано», які можна застосувати автоматично.");
+        ImGui::SetTooltip(TR("Вмикає всі поради «Найважливіше» і «Рекомендовано», які можна застосувати автоматично."));
     ImGui::EndDisabled();
     ImGui::EndDisabled();
     EndCard();
@@ -1253,13 +1276,13 @@ static void PageAdvisorUi(App& a) {
             ImGui::EndGroup();
             if (hasBtn) {
                 ImGui::SameLine(right - S(150));
-                const char* label = x.action == adv::EnableTweak    ? "Увімкнути"
-                                    : x.action == adv::DisableTweak ? "Вимкнути"
-                                    : x.action == adv::OpenPage     ? "Відкрити"
-                                                                    : "Налаштувати";
+                const char* label = x.action == adv::EnableTweak    ? TR("Увімкнути")
+                                    : x.action == adv::DisableTweak ? TR("Вимкнути")
+                                    : x.action == adv::OpenPage     ? TR("Відкрити")
+                                                                    : TR("Налаштувати");
                 ImGui::BeginDisabled(a.tweakTask.running);
                 bool click = lvl == adv::Critical ? AccentButton(label, ImVec2(S(150), S(34)), kBad)
-                                                  : ImGui::Button(label, ImVec2(S(150), S(34)));
+                                                  : FitButton(label, ImVec2(S(150), S(34)));
                 ImGui::EndDisabled();
                 if (click) {
                     adv::Advice copy = x;
@@ -1304,7 +1327,7 @@ static std::string BrowseExe(HWND owner) {
     OPENFILENAMEA ofn{};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = owner;
-    ofn.lpstrFilter = "Програми (*.exe)\0*.exe\0";
+    ofn.lpstrFilter = "*.exe\0*.exe\0";
     ofn.lpstrFile = file;
     ofn.nMaxFile = sizeof(file);
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
@@ -1313,15 +1336,15 @@ static std::string BrowseExe(HWND owner) {
 
 static void GamePickerCard(App& a) {
     BeginCard("gamepick", ImVec2(0, 0));
-    SectionTitle("Гра");
+    SectionTitle(TR("Гра"));
     const auto& ps = game::Profiles();
     int cur = 0;
     for (int i = 0; i < (int)ps.size(); ++i)
         if (a.gameId == ps[i].id) cur = i;
     ImGui::SetNextItemWidth(S(320));
-    if (ImGui::BeginCombo("##game", ps[cur].name)) {
+    if (ImGui::BeginCombo("##game", TR(ps[cur].name))) {
         for (int i = 0; i < (int)ps.size(); ++i)
-            if (ImGui::Selectable(ps[i].name, i == cur)) {
+            if (ImGui::Selectable(TR(ps[i].name), i == cur)) {
                 ApplyGame(a, ps[i].id, true);
                 SaveSettings(a);
             }
@@ -1330,29 +1353,29 @@ static void GamePickerCard(App& a) {
     if (a.gameId == "custom") {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(S(300));
-        if (ImGui::InputTextWithHint("##cexe", "game.exe або повний шлях", a.customExe, sizeof(a.customExe)))
+        if (ImGui::InputTextWithHint("##cexe", TR("game.exe або повний шлях"), a.customExe, sizeof(a.customExe)))
             game::SetCustomExe(a.customExe);
     }
     ImGui::Spacing();
     if (game::CurrentExes().empty()) {
         Dot(kWarn);
-        ImGui::TextColored(kWarn, "Вкажи exe своєї гри (кнопка «Огляд…» або введи ім'я, напр. game.exe)");
+        ImGui::TextColored(kWarn, TR("Вкажи exe своєї гри (кнопка «Огляд…» або введи ім'я, напр. game.exe)"));
     } else if (!a.fnExe.empty()) {
         Dot(kGood);
-        ImGui::TextColored(kGood, "Гру знайдено");
+        ImGui::TextColored(kGood, TR("Гру знайдено"));
         ImGui::SameLine();
-        if (a.fnRunning) Pill("гра запущена", kAccent2);
+        if (a.fnRunning) Pill(TR("гра запущена"), kAccent2);
         HelpText(a.fnExe.c_str());
     } else {
         Dot(kWarn);
-        ImGui::TextColored(kWarn, "Шлях до гри не знайдено автоматично");
-        HelpText("Запусти гру — KairoBoost знайде її сам, або вкажи exe кнопкою «Огляд…». Без шляху працюють пріоритет, "
-                 "QoS і режим гри; для вибору відеокарти потрібен шлях.");
+        ImGui::TextColored(kWarn, TR("Шлях до гри не знайдено автоматично"));
+        HelpText(TR("Запусти гру — KairoBoost знайде її сам, або вкажи exe кнопкою «Огляд…». Без шляху працюють пріоритет, "
+                 "QoS і режим гри; для вибору відеокарти потрібен шлях."));
     }
     ImGui::SetNextItemWidth(S(420));
-    ImGui::InputTextWithHint("##gpath", "Шлях до exe гри (необов'язково)", a.gamePath, sizeof(a.gamePath));
+    ImGui::InputTextWithHint("##gpath", TR("Шлях до exe гри (необов'язково)"), a.gamePath, sizeof(a.gamePath));
     ImGui::SameLine();
-    if (ImGui::Button("Огляд…")) {
+    if (ImGui::Button(TR("Огляд…"))) {
         std::string f = BrowseExe(GetActiveWindow());
         if (!f.empty()) {
             snprintf(a.gamePath, sizeof(a.gamePath), "%s", f.c_str());
@@ -1360,7 +1383,7 @@ static void GamePickerCard(App& a) {
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button("Зберегти")) {
+    if (ImGui::Button(TR("Зберегти"))) {
         if (a.gameId == "custom") game::SetCustomExe(a.customExe);
         game::SetManualPath(a.gamePath);
         ApplyGame(a, a.gameId, false);
@@ -1371,13 +1394,13 @@ static void GamePickerCard(App& a) {
 
 static void PageFortniteUi(App& a) {
 #if KB_IS_SALE
-    Title("Гра", "Налаштування Windows і самої гри під обрану гру.");
+    Title(TR("Гра"), TR("Налаштування Windows і самої гри під обрану гру."));
 #else
-    Title("Fortnite", "Налаштування Windows і самої гри саме під Fortnite.");
+    Title("Fortnite", TR("Налаштування Windows і самої гри саме під Fortnite."));
 #endif
     if (a.onWifi) {
-        InfoBox("Ти граєш через Wi-Fi. Найбільший виграш у пінгу, джитері та втратах дає кабель (Ethernet): "
-                "Wi-Fi додає кілька-десятки мілісекунд і стрибки пінгу, які не прибере жодна програма.", kWarn);
+        InfoBox(TR("Ти граєш через Wi-Fi. Найбільший виграш у пінгу, джитері та втратах дає кабель (Ethernet): "
+                "Wi-Fi додає кілька-десятки мілісекунд і стрибки пінгу, які не прибере жодна програма."), kWarn);
         ImGui::Spacing();
     }
     if (ImGui::GetTime() - a.fnTime > (a.lowPower ? 30.0 : 2.0)) {
@@ -1405,19 +1428,19 @@ static void PageFortniteUi(App& a) {
     BeginCard("fngame", ImVec2(0, 0));
     if (!a.fnExe.empty()) {
         Dot(kGood);
-        ImGui::TextColored(kGood, "Fortnite знайдено");
+        ImGui::TextColored(kGood, TR("Fortnite знайдено"));
         ImGui::SameLine();
-        if (a.fnRunning) Pill("гра запущена", kAccent2);
+        if (a.fnRunning) Pill(TR("гра запущена"), kAccent2);
         HelpText(a.fnExe.c_str());
     } else {
         Dot(kWarn);
-        ImGui::TextColored(kWarn, "Fortnite не знайдено автоматично");
-        HelpText("Вкажи папку гри (наприклад C:\\Program Files\\Epic Games\\Fortnite).");
+        ImGui::TextColored(kWarn, TR("Fortnite не знайдено автоматично"));
+        HelpText(TR("Вкажи папку гри (наприклад C:\\Program Files\\Epic Games\\Fortnite)."));
     }
     ImGui::SetNextItemWidth(S(420));
-    ImGui::InputTextWithHint("##fndir", "Папка Fortnite (необов'язково)", a.fnDir, sizeof(a.fnDir));
+    ImGui::InputTextWithHint("##fndir", TR("Папка Fortnite (необов'язково)"), a.fnDir, sizeof(a.fnDir));
     ImGui::SameLine();
-    if (ImGui::Button("Зберегти")) {
+    if (ImGui::Button(TR("Зберегти"))) {
         fn::SetManualDir(a.fnDir);
         SaveSettings(a);
         a.fnTime = -1e9;
@@ -1428,68 +1451,68 @@ static void PageFortniteUi(App& a) {
 
     // --- Твіки Fortnite ---
     ImGui::Spacing();
-    SectionTitle((std::string("Твіки для ") + game::DisplayName()).c_str());
+    SectionTitle((std::string(TR("Твіки для ")) + game::DisplayName()).c_str());
     TweakGrid(a, [](const tw::Tweak& t) { return t.category == tw::Fortnite; });
 
     if (!game::IsFortnite()) {
         // Для інших ігор — що налаштувати в самій грі
         ImGui::Spacing();
         BeginCard("gametips", ImVec2(0, 0));
-        SectionTitle("Налаштування в самій грі");
-        ImGui::TextWrapped("%s", game::Current().tip);
+        SectionTitle(TR("Налаштування в самій грі"));
+        ImGui::TextWrapped("%s", TR(game::Current().tip));
         ImGui::Spacing();
-        HelpText("Кабель замість Wi-Fi, частота опитування миші 1000 Гц+, свіжий драйвер відеокарти — "
-                 "дають ефект у будь-якій грі.");
+        HelpText(TR("Кабель замість Wi-Fi, частота опитування миші 1000 Гц+, свіжий драйвер відеокарти — "
+                 "дають ефект у будь-якій грі."));
         EndCard();
         return;
     }
 
     if (ProLocked()) {
         ImGui::Spacing();
-        UpsellCard(a, "Налаштування Fortnite і сервери — у KairoBoost Pro",
-                   "FPS, VSync, режим продуктивності, повноекранний режим, мінімальна графіка одним кліком і пінг до "
-                   "регіонів Epic з підказкою, який вибрати.");
+        UpsellCard(a, TR("Налаштування Fortnite і сервери — у KairoBoost Pro"),
+                   TR("FPS, VSync, режим продуктивності, повноекранний режим, мінімальна графіка одним кліком і пінг до "
+                   "регіонів Epic з підказкою, який вибрати."));
         return;
     }
 
     // --- Налаштування гри ---
     ImGui::Spacing();
     BeginCard("fnset", ImVec2(0, 0));
-    SectionTitle("Налаштування гри");
+    SectionTitle(TR("Налаштування гри"));
     if (!a.fnSettings.found) {
-        HelpText("Файл налаштувань не знайдено. Запусти Fortnite хоча б раз і закрий гру.");
+        HelpText(TR("Файл налаштувань не знайдено. Запусти Fortnite хоча б раз і закрий гру."));
     } else {
         ImGui::PushStyleColor(ImGuiCol_Text, kMuted);
-        ImGui::Text("Зараз у файлі: FPS %s · VSync %s · %s", a.fnSettings.fpsLimit ? std::to_string(a.fnSettings.fpsLimit).c_str() : "без обмеження",
-                    a.fnSettings.vsync ? "увімк" : "вимк",
-                    a.fnSettings.performanceMode ? "режим продуктивності" : (a.fnSettings.rhi.empty() ? "DirectX" : a.fnSettings.rhi.c_str()));
+        ImGui::Text(TR("Зараз у файлі: FPS %s · VSync %s · %s"), a.fnSettings.fpsLimit ? std::to_string(a.fnSettings.fpsLimit).c_str() : TR("без обмеження"),
+                    a.fnSettings.vsync ? TR("увімк") : TR("вимк"),
+                    a.fnSettings.performanceMode ? TR("режим продуктивності") : (a.fnSettings.rhi.empty() ? "DirectX" : a.fnSettings.rhi.c_str()));
         ImGui::PopStyleColor();
         ImGui::Spacing();
         ImGui::BeginDisabled(a.fnRunning);
-        ImGui::TextUnformatted("Обмеження FPS");
+        ImGui::TextUnformatted(TR("Обмеження FPS"));
         ImGui::SameLine(S(200));
         ImGui::SetNextItemWidth(S(180));
-        ImGui::Combo("##fps", &a.fnFpsIdx, kFpsNames, 7);
-        ImGui::Checkbox("Вертикальна синхронізація (VSync)", &a.fnVsync);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Вимкни для мінімальної затримки вводу.");
-        ImGui::Checkbox("Режим продуктивності (Performance Mode)", &a.fnPerf);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Найбільший приріст FPS, особливо на слабких ПК і в будівництві.");
-        ImGui::Checkbox("Повноекранний режим (найменша затримка вводу)", &a.fnFullscreen);
+        ImGui::Combo("##fps", &a.fnFpsIdx, TrList(kFpsNames, 7).data(), 7);
+        ImGui::Checkbox(TR("Вертикальна синхронізація (VSync)"), &a.fnVsync);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(TR("Вимкни для мінімальної затримки вводу."));
+        ImGui::Checkbox(TR("Режим продуктивності (Performance Mode)"), &a.fnPerf);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip(TR("Найбільший приріст FPS, особливо на слабких ПК і в будівництві."));
+        ImGui::Checkbox(TR("Повноекранний режим (найменша затримка вводу)"), &a.fnFullscreen);
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("«Вікно без рамки» додає затримку через композитор Windows. Повноекранний режим — ні.");
-        ImGui::Checkbox("Мінімальна графіка: тіні, ефекти, постобробка, згладжування", &a.fnLowGfx);
+            ImGui::SetTooltip(TR("«Вікно без рамки» додає затримку через композитор Windows. Повноекранний режим — ні."));
+        ImGui::Checkbox(TR("Мінімальна графіка: тіні, ефекти, постобробка, згладжування"), &a.fnLowGfx);
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("Дальність огляду і текстури не змінюються — вони важливі для гри і майже не впливають на FPS.");
-        HelpText("Для максимального FPS і мінімальної затримки: режим продуктивності, повноекранний режим, VSync "
-                 "вимкнено, мінімальна графіка, FPS — без обмеження або трохи вище частоти монітора.");
-        if (ImGui::Button("Обрати все для макс. FPS", ImVec2(S(240), S(32)))) {
+            ImGui::SetTooltip(TR("Дальність огляду і текстури не змінюються — вони важливі для гри і майже не впливають на FPS."));
+        HelpText(TR("Для максимального FPS і мінімальної затримки: режим продуктивності, повноекранний режим, VSync "
+                 "вимкнено, мінімальна графіка, FPS — без обмеження або трохи вище частоти монітора."));
+        if (FitButton(TR("Обрати все для макс. FPS"), ImVec2(S(240), S(32)))) {
             a.fnVsync = false;
             a.fnPerf = true;
             a.fnFullscreen = true;
             a.fnLowGfx = true;
             a.fnFpsIdx = 0;
         }
-        if (AccentButton("Записати налаштування", ImVec2(S(240), S(38)))) {
+        if (AccentButton(TR("Записати налаштування"), ImVec2(S(240), S(38)))) {
             int fps = kFpsOptions[a.fnFpsIdx];
             bool vs = a.fnVsync, perf = a.fnPerf, full = a.fnFullscreen, low = a.fnLowGfx;
             RunTweakJob(a, "fn_settings", [fps, vs, perf, full, low] { fn::WriteSettings(fps, vs, perf, full, low); });
@@ -1497,28 +1520,28 @@ static void PageFortniteUi(App& a) {
         }
         ImGui::SameLine();
         ImGui::BeginDisabled(!fn::HasSettingsBackup());
-        if (ImGui::Button("Повернути як було", ImVec2(S(200), S(38)))) {
+        if (FitButton(TR("Повернути як було"), ImVec2(S(200), S(38)))) {
             fn::RestoreSettingsBackup();
             a.fnUiLoaded = false;
             a.fnTime = -1e9;
         }
         ImGui::EndDisabled();
         ImGui::EndDisabled();
-        if (a.fnRunning) ImGui::TextColored(kWarn, "Закрий Fortnite, щоб змінити налаштування (гра перезаписує файл при виході).");
+        if (a.fnRunning) ImGui::TextColored(kWarn, TR("Закрий Fortnite, щоб змінити налаштування (гра перезаписує файл при виході)."));
     }
     EndCard();
 
     // --- Сервери ---
     ImGui::Spacing();
     BeginCard("fnsrv", ImVec2(0, 0));
-    SectionTitle("Сервери Fortnite");
-    HelpText("Пінг до дата-центрів Epic Games. Обери найкращий регіон у грі: Налаштування → Гра → "
-             "Регіон підбору гравців (Matchmaking Region).");
+    SectionTitle(TR("Сервери Fortnite"));
+    HelpText(TR("Пінг до дата-центрів Epic Games. Обери найкращий регіон у грі: Налаштування → Гра → "
+             "Регіон підбору гравців (Matchmaking Region)."));
     bool running = a.netTask.running;
     if (!running) {
-        if (AccentButton("Перевірити регіони", ImVec2(S(220), S(38)))) StartFortnitePing(a);
+        if (AccentButton(TR("Перевірити регіони"), ImVec2(S(220), S(38)))) StartFortnitePing(a);
     } else {
-        if (AccentButton("Стоп", ImVec2(S(220), S(38)), kBad)) a.netTask.cancel = true;
+        if (AccentButton(TR("Стоп"), ImVec2(S(220), S(38)), kBad)) a.netTask.cancel = true;
     }
     bool isFn;
     {
@@ -1530,7 +1553,7 @@ static void PageFortniteUi(App& a) {
         int best = DrawPingTable(a);
         if (best >= 0) {
             std::lock_guard<std::mutex> l(a.netMutex);
-            std::string msg = "Найкращий регіон: " + a.live[best].label;
+            std::string msg = TR("Найкращий регіон: ") + a.live[best].label;
             InfoBox(msg.c_str(), kGood);
         }
     }
@@ -1539,34 +1562,34 @@ static void PageFortniteUi(App& a) {
     // --- Обслуговування ---
     ImGui::Spacing();
     BeginCard("fnmaint", ImVec2(0, 0));
-    SectionTitle("Обслуговування");
+    SectionTitle(TR("Обслуговування"));
     ImGui::BeginDisabled(a.fnRunning || a.tweakTask.running);
-    if (ImGui::Button("Очистити логи і звіти про збої", ImVec2(S(300), S(36))))
+    if (FitButton(TR("Очистити логи і звіти про збої"), ImVec2(S(300), S(36))))
         RunTweakJob(a, "fn_logs", [] { fn::CleanLogs(); });
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Буст для Fortnite", ImVec2(S(220), S(36)))) {
+    if (FitButton(TR("Буст для Fortnite"), ImVec2(S(220), S(36)))) {
         snprintf(a.gameExe, sizeof(a.gameExe), "%s", fn::kExe);
         StartGameMode(a);
         a.page = PageHome;
     }
-    HelpText("Логи і звіти про збої з часом займають місце; гра створить нові за потреби.");
+    HelpText(TR("Логи і звіти про збої з часом займають місце; гра створить нові за потреби."));
     EndCard();
 
     // --- Що ще зробити ---
     ImGui::Spacing();
     BeginCard("fntips", ImVec2(0, 0));
-    SectionTitle("Що ще дає найбільший ефект");
-    HelpText("Цього програма змінити не може — тільки ти в грі або в налаштуваннях заліза:");
+    SectionTitle(TR("Що ще дає найбільший ефект"));
+    HelpText(TR("Цього програма змінити не може — тільки ти в грі або в налаштуваннях заліза:"));
     const char* tips[] = {
-        "У грі: Відео → NVIDIA Reflex Low Latency → «Увімк. + прискорення» (на картах NVIDIA) — мінус 10-30 мс "
-        "затримки вводу.",
-        "У грі: Відео → Режим відображення — «Повноекранний» (або «Вікно без рамки» з твіком «Оптимізації для "
-        "віконних ігор»).",
-        "Кабель замість Wi-Fi — найбільший виграш у пінгу і стабільності.",
-        "Миша: частота опитування 1000 Гц або вище (у програмі виробника миші).",
-        "Драйвер відеокарти — останньої версії; у панелі NVIDIA/AMD: режим живлення «Максимальна продуктивність».",
-        "Регіон підбору гравців — з найменшим пінгом (кнопка «Перевірити регіони» вище).",
+        TR("У грі: Відео → NVIDIA Reflex Low Latency → «Увімк. + прискорення» (на картах NVIDIA) — мінус 10-30 мс "
+        "затримки вводу."),
+        TR("У грі: Відео → Режим відображення — «Повноекранний» (або «Вікно без рамки» з твіком «Оптимізації для "
+        "віконних ігор»)."),
+        TR("Кабель замість Wi-Fi — найбільший виграш у пінгу і стабільності."),
+        TR("Миша: частота опитування 1000 Гц або вище (у програмі виробника миші)."),
+        TR("Драйвер відеокарти — останньої версії; у панелі NVIDIA/AMD: режим живлення «Максимальна продуктивність»."),
+        TR("Регіон підбору гравців — з найменшим пінгом (кнопка «Перевірити регіони» вище)."),
     };
     for (auto* t : tips) {
         Dot(kAccent2);
@@ -1584,60 +1607,60 @@ static void KeyRepeatPanel(App& a) {
     bool busy = a.tweakTask.running;
 
     BeginCard("kbpanel", ImVec2(0, 0));
-    SectionTitle("Повтор клавіш");
+    SectionTitle(TR("Повтор клавіш"));
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(4));
     if (on) {
         int d, i;
         if (tw::ReadSystemKeyRepeat(d, i))
-            ImGui::TextColored(kGood, "  зараз: %d мс / %d мс", d, i);
+            ImGui::TextColored(kGood, TR("  зараз: %d мс / %d мс"), d, i);
     } else {
-        ImGui::TextColored(kMuted, "  зараз: стандартні налаштування Windows");
+        ImGui::TextColored(kMuted, TR("  зараз: стандартні налаштування Windows"));
     }
-    HelpText("Як FilterKeysSetter: «Фільтрація введення» Windows з власними інтервалами (натискання не "
-             "фільтруються). Затисни клавішу в полі нижче, щоб перевірити.");
+    HelpText(TR("Як FilterKeysSetter: «Фільтрація введення» Windows з власними інтервалами (натискання не "
+             "фільтруються). Затисни клавішу в полі нижче, щоб перевірити."));
     ImGui::Spacing();
 
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Затримка перед повтором");
+    ImGui::TextUnformatted(TR("Затримка перед повтором"));
     ImGui::SameLine(S(260));
     ImGui::SetNextItemWidth(S(300));
-    ImGui::SliderInt("##kbdelay", &a.kbDelay, 100, 1000, "%d мс");
+    ImGui::SliderInt("##kbdelay", &a.kbDelay, 100, 1000, TR("%d мс"));
     if (a.kbDelay < 150) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kWarn, "може дублювати символи");
+        ImGui::TextColored(kWarn, TR("може дублювати символи"));
     }
     ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("Інтервал повтору");
+    ImGui::TextUnformatted(TR("Інтервал повтору"));
     ImGui::SameLine(S(260));
     ImGui::SetNextItemWidth(S(300));
     char fmt[64];
-    snprintf(fmt, sizeof(fmt), "%%d мс  (~%d разів/с)", 1000 / std::max(1, a.kbInterval));
+    snprintf(fmt, sizeof(fmt), TR("%%d мс  (~%d разів/с)"), 1000 / std::max(1, a.kbInterval));
     ImGui::SliderInt("##kbint", &a.kbInterval, 5, 100, fmt);
     if (a.kbInterval < 16)
-        HelpText("Інтервал менше 16 мс може обмежуватися системним таймером Windows (крок 15.6 мс) — найточніше "
-                 "працює, поки KairoBoost тримає Timer Resolution (режим гри або сторінка Timer Resolution).");
-    ImGui::TextColored(kMuted, "Пресети:");
+        HelpText(TR("Інтервал менше 16 мс може обмежуватися системним таймером Windows (крок 15.6 мс) — найточніше "
+                 "працює, поки KairoBoost тримає Timer Resolution (режим гри або сторінка Timer Resolution)."));
+    ImGui::TextColored(kMuted, TR("Пресети:"));
     struct Preset { const char* name; int d, i; };
     static const Preset presets[] = {{"Швидко", 250, 20}, {"Дуже швидко", 200, 15}, {"Максимум", 150, 10}, {"Екстрим", 100, 5}};
     for (auto& p : presets) {
         ImGui::SameLine();
-        if (ImGui::SmallButton(p.name)) {
+        if (ImGui::SmallButton(TR(p.name))) {
             a.kbDelay = p.d;
             a.kbInterval = p.i;
         }
     }
     ImGui::Spacing();
     ImGui::BeginDisabled(busy);
-    if (AccentButton(on ? "Застосувати значення" : "Увімкнути з цими значеннями", ImVec2(S(280), S(38)))) {
+    if (AccentButton(on ? TR("Застосувати значення") : TR("Увімкнути з цими значеннями"), ImVec2(S(280), S(38)))) {
         tw::SetKeyRepeat(a.kbDelay, a.kbInterval);
         SaveSettings(a);
         RunTweakJob(a, "keyboard", [idx] { tw::Apply(tw::All()[idx]); });
     }
     ImGui::SameLine();
     ImGui::BeginDisabled(!on);
-    if (ImGui::Button("Стандарт Windows", ImVec2(S(200), S(38))))
+    if (FitButton(TR("Стандарт Windows"), ImVec2(S(200), S(38))))
         RunTweakJob(a, "keyboard", [idx] { tw::Revert(tw::All()[idx]); });
     ImGui::EndDisabled();
     ImGui::EndDisabled();
@@ -1646,16 +1669,16 @@ static void KeyRepeatPanel(App& a) {
     if (!a.kbTest[0] && !ImGui::IsItemActive()) {
         ImVec2 r = ImGui::GetItemRectMin();
         ImGui::GetWindowDrawList()->AddText(ImVec2(r.x + S(10), r.y + S(8)), ImGui::GetColorU32(kMuted),
-                                            "Тестове поле: клацни і затисни будь-яку клавішу");
+                                            TR("Тестове поле: клацни і затисни будь-яку клавішу"));
     }
     EndCard();
 }
 
 static void PageTweaksUi(App& a) {
-    Title("Твіки системи",
-          "Кожен твік вмикається окремо. Вимкнення повертає саме ті значення, що були до KairoBoost.");
+    Title(TR("Твіки системи"),
+          TR("Кожен твік вмикається окремо. Вимкнення повертає саме ті значення, що були до KairoBoost."));
     // Фільтри
-    const char* allLabel = "Усі";
+    const char* allLabel = TR("Усі");
     auto chip = [&](const char* label, int value) {
         bool sel = a.tweakFilter == value;
         ImGui::PushStyleColor(ImGuiCol_Button, sel ? Fade(kAccent, 0.25f) : kPanel);
@@ -1670,12 +1693,12 @@ static void PageTweaksUi(App& a) {
     ImGui::Spacing();
 
     ImGui::BeginDisabled(a.tweakTask.running);
-    if (AccentButton("Увімкнути рекомендовані", ImVec2(S(240), S(36))))
+    if (AccentButton(TR("Увімкнути рекомендовані"), ImVec2(S(240), S(36))))
         RunTweakJob(a, "*", [] { tw::ApplyRecommended(false); });
     ImGui::SameLine();
-    if (AccentButton("Відкотити все", ImVec2(S(170), S(36)), kBad)) a.confirmRevert = true;
+    if (AccentButton(TR("Відкотити все"), ImVec2(S(170), S(36)), kBad)) a.confirmRevert = true;
     ImGui::SameLine();
-    if (ImGui::Button("Очистити DNS-кеш", ImVec2(S(180), S(36)))) RunTweakJob(a, "dns", [] { lb::FlushDns(); });
+    if (FitButton(TR("Очистити DNS-кеш"), ImVec2(S(180), S(36)))) RunTweakJob(a, "dns", [] { lb::FlushDns(); });
     ImGui::EndDisabled();
     ImGui::Spacing();
 
@@ -1687,27 +1710,27 @@ static void PageTweaksUi(App& a) {
     }
 
     if (a.confirmRevert) {
-        ImGui::OpenPopup("Відкотити все?");
+        ImGui::OpenPopup(TR("Відкотити все?"));
         a.confirmRevert = false;
     }
-    if (ImGui::BeginPopupModal("Відкотити все?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Усі зміни KairoBoost (твіки, QoS, налаштування Fortnite) буде повернуто\n"
-                               "до оригінальних значень.");
+    if (ImGui::BeginPopupModal(TR("Відкотити все?"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(TR("Усі зміни KairoBoost (твіки, QoS, налаштування Fortnite) буде повернуто\n"
+                               "до оригінальних значень."));
         ImGui::Spacing();
-        if (AccentButton("Так, відкотити", ImVec2(S(170), 0), kBad)) {
+        if (AccentButton(TR("Так, відкотити"), ImVec2(S(170), 0), kBad)) {
             RunTweakJob(a, "*", [] { tw::RevertEverything(); });
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if (ImGui::Button("Скасувати", ImVec2(S(170), 0))) ImGui::CloseCurrentPopup();
+        if (FitButton(TR("Скасувати"), ImVec2(S(170), 0))) ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     }
 }
 
 static void PageTimerUi(App& a) {
     Title("Timer Resolution",
-          "Зменшує крок системного таймера Windows (стандартно 15.6 мс). Точніший таймер — рівніший frametime "
-          "і менша затримка вводу.");
+          TR("Зменшує крок системного таймера Windows (стандартно 15.6 мс). Точніший таймер — рівніший frametime "
+          "і менша затримка вводу."));
     bool busy = a.gameTask.running || a.timerTask.running;
 
     ULONG coarsest = 0, finest = 0, current = 0;
@@ -1716,38 +1739,38 @@ static void PageTimerUi(App& a) {
 
     BeginCard("tstate", ImVec2(0, 0));
     ImGui::PushFont(g_fontBig);
-    ImGui::TextColored(current <= 5100 ? kGood : kAccent, "%.4f мс", current / 10000.0);
+    ImGui::TextColored(current <= 5100 ? kGood : kAccent, TR("%.4f мс"), current / 10000.0);
     ImGui::PopFont();
     ImGui::PushStyleColor(ImGuiCol_Text, kMuted);
-    ImGui::Text("Діапазон: %.4f ... %.4f мс", finest / 10000.0, coarsest / 10000.0);
+    ImGui::Text(TR("Діапазон: %.4f ... %.4f мс"), finest / 10000.0, coarsest / 10000.0);
     if (held)
-        ImGui::Text("KairoBoost тримає: %.4f мс", held / 10000.0);
+        ImGui::Text(TR("KairoBoost тримає: %.4f мс"), held / 10000.0);
     else
-        ImGui::TextUnformatted("KairoBoost зараз нічого не тримає");
+        ImGui::TextUnformatted(TR("KairoBoost зараз нічого не тримає"));
     ImGui::PopStyleColor();
     EndCard();
 
     ImGui::Spacing();
     BeginCard("tctl", ImVec2(0, 0));
-    if (a.gameTask.running) ImGui::TextColored(kWarn, "Таймером зараз керує режим гри.");
+    if (a.gameTask.running) ImGui::TextColored(kWarn, TR("Таймером зараз керує режим гри."));
     ImGui::BeginDisabled(busy);
     ImGui::SetNextItemWidth(S(320));
-    ImGui::SliderFloat("##res", &a.resMs, 0.5f, 2.0f, "%.3f мс");
+    ImGui::SliderFloat("##res", &a.resMs, 0.5f, 2.0f, TR("%.3f мс"));
     ImGui::SameLine();
-    if (AccentButton("Встановити", ImVec2(S(130), 0))) {
+    if (AccentButton(TR("Встановити"), ImVec2(S(130), 0))) {
         ULONG actual = 0;
         if (lb::TimerHold((ULONG)std::lround(a.resMs * 10000.0), &actual))
-            lb::Log("Timer Resolution: %.4f мс", actual / 10000.0);
+            lb::Log(TR("Timer Resolution: %.4f мс"), actual / 10000.0);
         else
-            lb::Log("[!] Не вдалося встановити Timer Resolution");
+            lb::Log(TR("[!] Не вдалося встановити Timer Resolution"));
     }
     ImGui::SameLine();
-    if (ImGui::Button("Відпустити", ImVec2(S(130), 0))) {
+    if (FitButton(TR("Відпустити"), ImVec2(S(130), 0))) {
         lb::TimerRelease();
-        lb::Log("Timer Resolution відпущено");
+        lb::Log(TR("Timer Resolution відпущено"));
     }
     ImGui::Spacing();
-    if (ImGui::Button("Авто-підбір", ImVec2(S(200), S(36)))) {
+    if (FitButton(TR("Авто-підбір"), ImVec2(S(200), S(36)))) {
         a.timerTask.Start([&a] {
             ULONG best = lb::AutoTuneResolution(&a.timerTask.cancel);
             a.resMs = best / 10000.0f;
@@ -1755,25 +1778,25 @@ static void PageTimerUi(App& a) {
         });
     }
     ImGui::SameLine();
-    if (ImGui::Button("Тест Sleep(1)", ImVec2(S(200), S(36)))) RunBenchmark(a);
+    if (FitButton(TR("Тест Sleep(1)"), ImVec2(S(200), S(36)))) RunBenchmark(a);
     ImGui::EndDisabled();
     if (a.timerTask.running) {
         ImGui::SameLine();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(kAccent2, "Працюю...");
+        ImGui::TextColored(kAccent2, TR("Працюю..."));
     }
-    HelpText("Авто-підбір шукає значення, при якому Sleep(1) найближчий до 1 мс (зазвичай 0.50-0.51 мс), і "
-             "використовує його в режимі гри.");
+    HelpText(TR("Авто-підбір шукає значення, при якому Sleep(1) найближчий до 1 мс (зазвичай 0.50-0.51 мс), і "
+             "використовує його в режимі гри."));
     EndCard();
 
     ImGui::Spacing();
     BeginCard("tplot", ImVec2(0, 0));
-    ImGui::TextUnformatted("Тривалість Sleep(1), мс");
+    ImGui::TextUnformatted(TR("Тривалість Sleep(1), мс"));
     {
         std::lock_guard<std::mutex> l(a.sleepMutex);
         if (a.hasSleep) {
             ImGui::SameLine();
-            ImGui::TextColored(kAccent2, "  сер %.3f   мін %.3f   макс %.3f", a.sleepStats.avg, a.sleepStats.min,
+            ImGui::TextColored(kAccent2, TR("  сер %.3f   мін %.3f   макс %.3f"), a.sleepStats.avg, a.sleepStats.min,
                                a.sleepStats.max);
             float top = std::max(2.0f, (float)a.sleepStats.max * 1.1f);
             ImGui::PushStyleColor(ImGuiCol_PlotLines, kAccent2);
@@ -1782,32 +1805,32 @@ static void PageTimerUi(App& a) {
                              ImVec2(-1, S(110)));
             ImGui::PopStyleColor(2);
         } else {
-            HelpText("Натисни «Тест Sleep(1)», щоб побачити реальну точність таймера. Без програми зазвичай "
-                     "~15.6 мс або ~2 мс, з 0.5 мс — близько 1 мс.");
+            HelpText(TR("Натисни «Тест Sleep(1)», щоб побачити реальну точність таймера. Без програми зазвичай "
+                     "~15.6 мс або ~2 мс, з 0.5 мс — близько 1 мс."));
         }
     }
     EndCard();
 
     ImGui::Spacing();
-    SectionTitle("Пов'язані твіки");
+    SectionTitle(TR("Пов'язані твіки"));
     TweakGrid(a, [](const tw::Tweak& t) { return std::string(t.id) == "globaltimer"; });
 }
 
 static void PageRamUi(App& a) {
-    Title("Очистка ОЗУ",
-          "Звільняє оперативну пам'ять: скидає неактивні сторінки програм і очищає кеш standby, який іноді "
-          "не віддається грі й спричиняє фризи.");
+    Title(TR("Очистка ОЗУ"),
+          TR("Звільняє оперативну пам'ять: скидає неактивні сторінки програм і очищає кеш standby, який іноді "
+          "не віддається грі й спричиняє фризи."));
     lb::MemInfo m = lb::GetMemInfo();
     double used = (m.total - m.avail) / 1073741824.0, freeG = m.avail / 1073741824.0, total = m.total / 1073741824.0;
 
     BeginCard("ram", ImVec2(0, 0));
-    SectionTitle("Пам'ять");
+    SectionTitle(TR("Пам'ять"));
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(4));
-    ImGui::TextColored(kMuted, "  Остання очистка: %s", a.ramLastText.c_str());
+    ImGui::TextColored(kMuted, TR("  Остання очистка: %s"), a.ramLastText.c_str());
     ImGui::SameLine(ImGui::GetContentRegionMax().x - S(150));
     ImGui::BeginDisabled(a.ramTask.running);
-    if (AccentButton(a.ramTask.running ? "Очищаю..." : "Очистити", ImVec2(S(150), S(38)), kBad)) StartRamClean(a);
+    if (AccentButton(a.ramTask.running ? TR("Очищаю...") : TR("Очистити"), ImVec2(S(150), S(38)), kBad)) StartRamClean(a);
     ImGui::EndDisabled();
     ImGui::Spacing();
 
@@ -1821,14 +1844,14 @@ static void PageRamUi(App& a) {
     dl->AddRectFilled(p, ImVec2(p.x + w * frac, p.y + h), ImGui::GetColorU32(bar), S(5));
     ImGui::Dummy(ImVec2(w, h));
     Dot(bar);
-    ImGui::Text("Використано %.1f ГБ", used);
+    ImGui::Text(TR("Використано %.1f ГБ"), used);
     ImGui::SameLine(0, S(24));
     Dot(kPanel2);
-    ImGui::Text("Вільно %.1f ГБ", freeG);
+    ImGui::Text(TR("Вільно %.1f ГБ"), freeG);
     ImGui::SameLine(ImGui::GetContentRegionMax().x - S(110));
-    ImGui::TextColored(kMuted, "%.1f ГБ всього", total);
+    ImGui::TextColored(kMuted, TR("%.1f ГБ всього"), total);
     LONGLONG freed = a.ramLastFreed;
-    if (freed > 0) ImGui::TextColored(kGood, "Минулого разу звільнено %.0f МБ", freed / 1048576.0);
+    if (freed > 0) ImGui::TextColored(kGood, TR("Минулого разу звільнено %.0f МБ"), freed / 1048576.0);
     EndCard();
 
     ImGui::Spacing();
@@ -1836,44 +1859,44 @@ static void PageRamUi(App& a) {
     float half = (avail - sp) / 2;
 
     BeginCard("ramauto", ImVec2(half, S(320)));
-    SectionTitle("Розклад");
+    SectionTitle(TR("Розклад"));
     ImGui::SameLine(ImGui::GetContentRegionMax().x - S(46));
     if (Toggle("##ramauto", a.ramAuto, false)) {
         a.ramAuto = !a.ramAuto;
         SaveSettings(a);
     }
-    ImGui::TextColored(kMuted, "Автоматична очистка");
+    ImGui::TextColored(kMuted, TR("Автоматична очистка"));
     ImGui::Spacing();
     ImGui::BeginDisabled(!a.ramAuto);
-    ImGui::TextUnformatted("Запускати, коли:");
+    ImGui::TextUnformatted(TR("Запускати, коли:"));
     bool changed = false;
-    changed |= ImGui::RadioButton("запускається гра (режим гри / БУСТ)", &a.ramMode, 0);
+    changed |= ImGui::RadioButton(TR("запускається гра (режим гри / БУСТ)"), &a.ramMode, 0);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Звільняє пам'ять фонових програм. Кеш файлів гри не чіпається,\n"
-                          "щоб не сповільнити завантаження матчу.");
-    changed |= ImGui::RadioButton("вільної пам'яті менше ніж", &a.ramMode, 1);
+        ImGui::SetTooltip(TR("Звільняє пам'ять фонових програм. Кеш файлів гри не чіпається,\n"
+                          "щоб не сповільнити завантаження матчу."));
+    changed |= ImGui::RadioButton(TR("вільної пам'яті менше ніж"), &a.ramMode, 1);
     ImGui::SameLine();
     ImGui::SetNextItemWidth(S(110));
     changed |= ImGui::SliderInt("##pct", &a.ramFreePct, 5, 50, "%d%%");
-    changed |= ImGui::RadioButton("за розкладом", &a.ramMode, 2);
+    changed |= ImGui::RadioButton(TR("за розкладом"), &a.ramMode, 2);
     ImGui::SameLine();
     ImGui::SetNextItemWidth(S(180));
-    changed |= ImGui::Combo("##hours", &a.ramHoursIdx, kHoursNames, 5);
+    changed |= ImGui::Combo("##hours", &a.ramHoursIdx, TrList(kHoursNames, 5).data(), 5);
     ImGui::EndDisabled();
     if (changed) SaveSettings(a);
     ImGui::Spacing();
-    InfoBox("Очистка швидка, але після неї ПК може на мить сповільнитися. Пам'ять гри не чіпаємо.");
+    InfoBox(TR("Очистка швидка, але після неї ПК може на мить сповільнитися. Пам'ять гри не чіпаємо."));
     EndCard();
 
     ImGui::SameLine();
     BeginCard("ramex", ImVec2(half, S(320)));
-    SectionTitle("Винятки");
-    HelpText("Пам'ять цих програм не очищається.");
+    SectionTitle(TR("Винятки"));
+    HelpText(TR("Пам'ять цих програм не очищається."));
     ImGui::SetNextItemWidth(-S(110));
     bool enter = ImGui::InputTextWithHint("##newex", "program.exe", a.ramNewExclude, sizeof(a.ramNewExclude),
                                           ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    if ((ImGui::Button("Додати", ImVec2(-1, 0)) || enter) && a.ramNewExclude[0]) {
+    if ((ImGui::Button(TR("Додати"), ImVec2(-1, 0)) || enter) && a.ramNewExclude[0]) {
         a.ramExclude.push_back(a.ramNewExclude);
         a.ramNewExclude[0] = 0;
         SaveSettings(a);
@@ -1897,9 +1920,9 @@ static void PageRamUi(App& a) {
 }
 
 static void PageNetUi(App& a) {
-    Title("Тест мережі",
-          "Пінг, джитер і втрати до кількох серверів одночасно. Адреса — ICMP-пінг, адреса:порт — TCP-пінг "
-          "(для серверів, що не відповідають на звичайний пінг).");
+    Title(TR("Тест мережі"),
+          TR("Пінг, джитер і втрати до кількох серверів одночасно. Адреса — ICMP-пінг, адреса:порт — TCP-пінг "
+          "(для серверів, що не відповідають на звичайний пінг)."));
     bool running = a.netTask.running;
     BeginCard("nctl", ImVec2(0, 0));
     ImGui::BeginDisabled(running);
@@ -1907,18 +1930,18 @@ static void PageNetUi(App& a) {
     ImGui::InputTextWithHint("##targets", "1.1.1.1 8.8.8.8 server.com:443", a.targets, sizeof(a.targets));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(S(160));
-    ImGui::SliderInt("##count", &a.pingCount, 5, 200, "%d запитів");
+    ImGui::SliderInt("##count", &a.pingCount, 5, 200, TR("%d запитів"));
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (!running) {
-        if (AccentButton("Старт", ImVec2(-1, 0))) StartPing(a);
+        if (AccentButton(TR("Старт"), ImVec2(-1, 0))) StartPing(a);
     } else {
-        if (AccentButton("Стоп", ImVec2(-1, 0), kBad)) a.netTask.cancel = true;
+        if (AccentButton(TR("Стоп"), ImVec2(-1, 0), kBad)) a.netTask.cancel = true;
     }
-    ImGui::TextColored(kMuted, "Швидкий вибір:");
+    ImGui::TextColored(kMuted, TR("Швидкий вибір:"));
     ImGui::SameLine();
     ImGui::BeginDisabled(running);
-    if (ImGui::SmallButton("Сервери Fortnite")) StartFortnitePing(a);
+    if (ImGui::SmallButton(TR("Сервери Fortnite"))) StartFortnitePing(a);
     ImGui::SameLine();
     if (ImGui::SmallButton("DNS")) snprintf(a.targets, sizeof(a.targets), "1.1.1.1 8.8.8.8 9.9.9.9");
     ImGui::SameLine();
@@ -1935,12 +1958,12 @@ static void PageNetUi(App& a) {
         empty = a.live.empty();
     }
     if (empty) {
-        HelpText("Результати з'являться тут.");
+        HelpText(TR("Результати з'являться тут."));
         return;
     }
     BeginCard("ntable", ImVec2(0, 0));
     DrawPingTable(a);
-    HelpText("Пінг у мс. Зелена крапка — найкращий сервер (пінг + 2×джитер + штраф за втрати).");
+    HelpText(TR("Пінг у мс. Зелена крапка — найкращий сервер (пінг + 2×джитер + штраф за втрати)."));
     EndCard();
 }
 
@@ -1969,7 +1992,7 @@ static void StartDnsTest(App& a) {
             DnsRow r;
             r.provider = i;
             r.name = ps[i].name;
-            r.note = ps[i].note;
+            r.note = TR(ps[i].note);
             r.servers = std::string(ps[i].v4[0]) + " / " + ps[i].v4[1];
             r.ip = ps[i].v4[0];
             a.dnsRows.push_back(r);
@@ -1978,8 +2001,8 @@ static void StartDnsTest(App& a) {
         auto cur = dns::CurrentServers();
         if (a.dnsCurrent < 0 && !cur.empty()) {
             DnsRow r;
-            r.name = "Провайдер / роутер";
-            r.note = "DNS, який зараз видає твоя мережа";
+            r.name = TR("Провайдер / роутер");
+            r.note = TR("DNS, який зараз видає твоя мережа");
             r.servers = a.dnsCurrentText;
             r.ip = cur[0];
             a.dnsRows.push_back(r);
@@ -1994,9 +2017,9 @@ static void StartDnsTest(App& a) {
             n = a.dnsRows.size();
             for (auto& r : a.dnsRows) ips.push_back(r.ip);
         }
-        lb::Log("Тест DNS: %d серверів", (int)n);
+        lb::Log(TR("Тест DNS: %d серверів"), (int)n);
         a.dnsIntercepted = dns::InterceptionDetected();
-        if (a.dnsIntercepted) lb::Log("[!] DNS-запити перехоплюються мережею — результати тесту недостовірні");
+        if (a.dnsIntercepted) lb::Log(TR("[!] DNS-запити перехоплюються мережею — результати тесту недостовірні"));
         std::vector<std::thread> w;
         for (size_t i = 0; i < n; ++i)
             w.emplace_back([&a, i, ip = ips[i]] {
@@ -2013,7 +2036,7 @@ static void StartDnsTest(App& a) {
         int best = -1;
         for (int i = 0; i < (int)a.dnsRows.size(); ++i)
             if (a.dnsRows[i].res.avg >= 0 && (best < 0 || a.dnsRows[i].res.avg < a.dnsRows[best].res.avg)) best = i;
-        if (best >= 0) lb::Log("Найшвидший DNS: %s (%.0f мс)", a.dnsRows[best].name.c_str(), a.dnsRows[best].res.avg);
+        if (best >= 0) lb::Log(TR("Найшвидший DNS: %s (%.0f мс)"), a.dnsRows[best].name.c_str(), a.dnsRows[best].res.avg);
     });
 }
 
@@ -2028,12 +2051,12 @@ static double RowAvg(const DnsRow& r) {
 }
 
 static void PageDnsUi(App& a) {
-    Title("DNS", "Вибір найшвидшого DNS-сервера. Програма надсилає справжні DNS-запити і міряє час відповіді.");
+    Title("DNS", TR("Вибір найшвидшого DNS-сервера. Програма надсилає справжні DNS-запити і міряє час відповіді."));
     RefreshDnsInfo(a);
     if (!a.dnsTested && !a.dnsTask.running) StartDnsTest(a);
 
     BeginCard("dnscur", ImVec2(0, 0));
-    ImGui::TextColored(kMuted, "Зараз:");
+    ImGui::TextColored(kMuted, TR("Зараз:"));
     ImGui::SameLine();
     const auto& ps = dns::Providers();
     if (a.dnsCurrent >= 0) {
@@ -2042,27 +2065,27 @@ static void PageDnsUi(App& a) {
         ImGui::PopFont();
         ImGui::SameLine();
     }
-    ImGui::TextColored(kMuted, "%s", a.dnsCurrentText.empty() ? "немає активного підключення" : a.dnsCurrentText.c_str());
+    ImGui::TextColored(kMuted, "%s", a.dnsCurrentText.empty() ? TR("немає активного підключення") : a.dnsCurrentText.c_str());
     ImGui::Spacing();
     ImGui::BeginDisabled(a.dnsTask.running);
-    if (AccentButton(a.dnsTask.running ? "Перевіряю..." : "Перевірити ще раз", ImVec2(S(200), S(36)))) StartDnsTest(a);
+    if (AccentButton(a.dnsTask.running ? TR("Перевіряю...") : TR("Перевірити ще раз"), ImVec2(S(200), S(36)))) StartDnsTest(a);
     ImGui::EndDisabled();
     ImGui::SameLine();
     ImGui::BeginDisabled(a.tweakTask.running);
-    if (ImGui::Button(a.dnsChanged ? "Повернути як було" : "Автоматично (від провайдера)", ImVec2(S(260), S(36))))
+    if (ImGui::Button(a.dnsChanged ? TR("Повернути як було") : TR("Автоматично (від провайдера)"), ImVec2(S(260), S(36))))
         RunTweakJob(a, "dns", [&a] {
             dns::Restore();
             a.dnsInfoTime = -1e9;
         });
     ImGui::EndDisabled();
-    HelpText("DNS впливає на швидкість відкриття сайтів, входу в лаунчер і підключення до матчу, але не на пінг "
-             "у самій грі.");
+    HelpText(TR("DNS впливає на швидкість відкриття сайтів, входу в лаунчер і підключення до матчу, але не на пінг "
+             "у самій грі."));
     EndCard();
     ImGui::Spacing();
     if (a.dnsIntercepted) {
-        InfoBox("Твоя мережа перехоплює DNS-запити (так роблять деякі провайдери, роутери або антивіруси): відповідь "
+        InfoBox(TR("Твоя мережа перехоплює DNS-запити (так роблять деякі провайдери, роутери або антивіруси): відповідь "
                 "приходить навіть з адреси, де DNS-сервера немає. Через це цифри нижче недостовірні, а зміна DNS у "
-                "Windows може нічого не дати. Перевір налаштування роутера/антивіруса або спитай провайдера.",
+                "Windows може нічого не дати. Перевір налаштування роутера/антивіруса або спитай провайдера."),
                 kWarn);
         ImGui::Spacing();
     }
@@ -2107,20 +2130,20 @@ static void PageDnsUi(App& a) {
         // Назва, адреси, примітка
         ImGui::BeginGroup();
         ImGui::PushFont(g_fontBold);
-        ImGui::TextUnformatted(r.name.c_str());
+        ImGui::TextUnformatted(TR(r.name.c_str()));
         ImGui::PopFont();
         ImGui::SameLine();
         ImGui::TextColored(kMuted, "%s", r.servers.c_str());
         bool isCurrent = (r.provider >= 0 && r.provider == a.dnsCurrent) || (r.provider < 0 && a.dnsCurrent < 0);
         if (isCurrent) {
             ImGui::SameLine();
-            Pill("поточний", kText);
+            Pill(TR("поточний"), kText);
         }
         if (i == fastest && allDone) {
             ImGui::SameLine();
-            Pill("найшвидший", kGood);
+            Pill(TR("найшвидший"), kGood);
         }
-        ImGui::TextColored(kMuted, "%s", r.note.c_str());
+        ImGui::TextColored(kMuted, "%s", TR(r.note.c_str()));
         ImGui::EndGroup();
 
         // Відгук і кнопка — праворуч
@@ -2128,17 +2151,17 @@ static void PageDnsUi(App& a) {
         ImGui::SameLine(right - S(330));
         ImGui::SetCursorPosY(rowY + S(6));
         double avg = RowAvg(r);
-        ImGui::TextColored(kMuted, "Середній відгук");
+        ImGui::TextColored(kMuted, TR("Середній відгук"));
         ImGui::SameLine();
         if (avg >= 0) {
             ImVec4 c = avg < 20 ? kGood : (avg < 60 ? kWarn : kBad);
             Dot(c);
             ImGui::PushFont(g_fontBold);
-            ImGui::Text("%.0f мс", avg);
+            ImGui::Text(TR("%.0f мс"), avg);
             ImGui::PopFont();
         } else if (r.done) {
             Dot(kBad);
-            ImGui::TextColored(kBad, "немає відповіді");
+            ImGui::TextColored(kBad, TR("немає відповіді"));
         } else {
             ImGui::TextColored(kMuted, "...");
         }
@@ -2148,8 +2171,8 @@ static void PageDnsUi(App& a) {
             ImGui::BeginDisabled(a.tweakTask.running || isCurrent);
             bool fast = i == fastest && allDone;
             int pi = r.provider;
-            bool clicked = fast ? AccentButton(isCurrent ? "Вибрано" : "Найшвидший", ImVec2(S(120), S(36)), kBad)
-                                : ImGui::Button(isCurrent ? "Вибрано" : "Вибрати", ImVec2(S(120), S(36)));
+            bool clicked = fast ? AccentButton(isCurrent ? TR("Вибрано") : TR("Найшвидший"), ImVec2(S(120), S(36)), kBad)
+                                : ImGui::Button(isCurrent ? TR("Вибрано") : TR("Вибрати"), ImVec2(S(120), S(36)));
             if (clicked)
                 RunTweakJob(a, "dns", [&a, pi] {
                     dns::Apply(dns::Providers()[pi]);
@@ -2161,19 +2184,19 @@ static void PageDnsUi(App& a) {
         ImGui::PopID();
     }
     EndCard();
-    HelpText("Порада: різниця в кілька мілісекунд майже непомітна. Обирай стабільний сервер без втрат; "
-             "AdGuard блокує рекламу, Quad9 і Comodo — шкідливі сайти.");
+    HelpText(TR("Порада: різниця в кілька мілісекунд майже непомітна. Обирай стабільний сервер без втрат; "
+             "AdGuard блокує рекламу, Quad9 і Comodo — шкідливі сайти."));
 }
 
 static void PageGameUi(App& a) {
-    Title("Режим гри",
-          "Чекає на запуск гри, тримає Timer Resolution, ставить High-пріоритет і вимикає EcoQoS (якщо гра без "
-          "захисту античитом), за потреби очищає ОЗУ.");
+    Title(TR("Режим гри"),
+          TR("Чекає на запуск гри, тримає Timer Resolution, ставить High-пріоритет і вимикає EcoQoS (якщо гра без "
+          "захисту античитом), за потреби очищає ОЗУ."));
     bool on = a.gameTask.running;
     DWORD pid = a.gamePid;
     BeginCard("gcfg", ImVec2(0, 0));
     ImGui::BeginDisabled(on);
-    ImGui::TextUnformatted("exe гри");
+    ImGui::TextUnformatted(TR("exe гри"));
     ImGui::SetNextItemWidth(S(360));
     ImGui::InputTextWithHint("##gexe", "FortniteClient-Win64-Shipping.exe", a.gameExe, sizeof(a.gameExe));
     ImGui::SameLine();
@@ -2184,14 +2207,14 @@ static void PageGameUi(App& a) {
 #endif
     ImGui::TextUnformatted("Timer Resolution");
     ImGui::SetNextItemWidth(S(360));
-    ImGui::SliderFloat("##gres", &a.gameRes, 0.5f, 2.0f, "%.3f мс");
+    ImGui::SliderFloat("##gres", &a.gameRes, 0.5f, 2.0f, TR("%.3f мс"));
     ImGui::EndDisabled();
-    if (ImGui::Checkbox("Згортати KairoBoost, коли гра запущена", &a.minimizeOnGame)) SaveSettings(a);
+    if (ImGui::Checkbox(TR("Згортати KairoBoost, коли гра запущена"), &a.minimizeOnGame)) SaveSettings(a);
     ImGui::Spacing();
     if (!on) {
-        if (AccentButton("Запустити режим гри", ImVec2(S(260), S(48)))) StartGameMode(a);
+        if (AccentButton(TR("Запустити режим гри"), ImVec2(S(260), S(48)))) StartGameMode(a);
     } else {
-        if (AccentButton("Зупинити", ImVec2(S(260), S(48)), kBad)) StopGameMode(a);
+        if (AccentButton(TR("Зупинити"), ImVec2(S(260), S(48)), kBad)) StopGameMode(a);
     }
     EndCard();
 
@@ -2200,53 +2223,53 @@ static void PageGameUi(App& a) {
     ImGui::PushFont(g_fontTitle);
     if (!on) {
         Dot(kMuted);
-        ImGui::TextColored(kMuted, "Вимкнено");
+        ImGui::TextColored(kMuted, TR("Вимкнено"));
     } else if (!pid) {
         Dot(kWarn);
-        ImGui::TextColored(kWarn, "Чекаю на запуск %s", a.gameExe);
+        ImGui::TextColored(kWarn, TR("Чекаю на запуск %s"), a.gameExe);
     } else {
         Dot(kGood);
-        ImGui::TextColored(kGood, "Гра запущена — буст активний");
+        ImGui::TextColored(kGood, TR("Гра запущена — буст активний"));
     }
     ImGui::PopFont();
     if (on && pid) {
         ULONG c = 0, f = 0, cur = 0;
         lb::TimerQuery(c, f, cur);
-        ImGui::Text("PID %lu  ·  таймер %.3f мс", pid, cur / 10000.0);
+        ImGui::Text(TR("PID %lu  ·  таймер %.3f мс"), pid, cur / 10000.0);
     }
     ImGui::Spacing();
-    InfoBox("Fortnite захищений EasyAntiCheat, тому змінити йому пріоритет «на льоту» не можна. Для цього увімкни "
+    InfoBox(TR("Fortnite захищений EasyAntiCheat, тому змінити йому пріоритет «на льоту» не можна. Для цього увімкни "
             "твік «Високий пріоритет CPU для Fortnite» на сторінці Fortnite — Windows сама запускатиме гру з "
-            "високим пріоритетом.");
+            "високим пріоритетом."));
     EndCard();
 }
 
 static void PageInfoUi(App&) {
-    Title("Як це працює");
+    Title(TR("Як це працює"));
     BeginCard("info", ImVec2(0, 0));
     ImGui::PushFont(g_fontTitle);
-    ImGui::TextColored(kAccent, "Чесно про пінг");
+    ImGui::TextColored(kAccent, TR("Чесно про пінг"));
     ImGui::PopFont();
-    ImGui::TextWrapped(
-        KB_ED("Сервіси на кшталт ExitLag зменшують пінг,", "Ігрові VPN-сервіси зменшують пінг,") " пускаючи трафік гри через свої сервери по всьому світу "
+    ImGui::TextWrapped("%s%s",
+        KB_ED(TR("Сервіси на кшталт ExitLag зменшують пінг,"), TR("Ігрові VPN-сервіси зменшують пінг,")), TR(" пускаючи трафік гри через свої сервери по всьому світу "
         "(кращий маршрут + дублювання пакетів). Без такої мережі серверів жодна програма на твоєму ПК не змінить "
         "маршрут пакетів в інтернеті. Тому KairoBoost не обіцяє «-50 пінгу», а робить те, що реально можна "
         "зробити локально: стабільніший FPS, менша затримка вводу, пріоритет трафіку гри у твоїй мережі і вибір "
-        "найкращого регіону.");
+        "найкращого регіону."));
     ImGui::Spacing();
     ImGui::PushFont(g_fontTitle);
-    ImGui::TextColored(kAccent2, "Що реально робить KairoBoost");
+    ImGui::TextColored(kAccent2, TR("Що реально робить KairoBoost"));
     ImGui::PopFont();
     const char* items[] = {
-        "Timer Resolution — точніші таймери Windows: рівніший frametime, менша затримка вводу.",
-        "Твіки Windows — пріоритети для ігор, схема живлення, енергозбереження мережі, ігрова панель тощо. "
-        "Кожен вмикається окремо і відкочується назад.",
-        KB_ED("Fortnite — високий пріоритет через Windows (сумісно з EasyAntiCheat), дискретна відеокарта, налаштування "
-              "FPS/VSync/режиму продуктивності, пінг до регіонів Epic.",
-              "Будь-яка гра — високий пріоритет через Windows (сумісно з античитами), дискретна відеокарта, QoS, режим "
-              "гри; для Fortnite ще й налаштування FPS/VSync/режиму продуктивності і пінг до регіонів Epic."),
-        "QoS DSCP 46 — пріоритет пакетів гри у твоїй мережі (Wi-Fi, роутер).",
-        "Очистка ОЗУ — вручну, при запуску гри, за нестачі пам'яті або за розкладом.",
+        TR("Timer Resolution — точніші таймери Windows: рівніший frametime, менша затримка вводу."),
+        TR("Твіки Windows — пріоритети для ігор, схема живлення, енергозбереження мережі, ігрова панель тощо. "
+        "Кожен вмикається окремо і відкочується назад."),
+        KB_ED(TR("Fortnite — високий пріоритет через Windows (сумісно з EasyAntiCheat), дискретна відеокарта, налаштування "
+              "FPS/VSync/режиму продуктивності, пінг до регіонів Epic."),
+              TR("Будь-яка гра — високий пріоритет через Windows (сумісно з античитами), дискретна відеокарта, QoS, режим "
+              "гри; для Fortnite ще й налаштування FPS/VSync/режиму продуктивності і пінг до регіонів Epic.")),
+        TR("QoS DSCP 46 — пріоритет пакетів гри у твоїй мережі (Wi-Fi, роутер)."),
+        TR("Очистка ОЗУ — вручну, при запуску гри, за нестачі пам'яті або за розкладом."),
     };
     for (auto* it : items) {
         Dot(kGood);
@@ -2254,12 +2277,12 @@ static void PageInfoUi(App&) {
     }
     ImGui::Spacing();
     ImGui::PushFont(g_fontTitle);
-    ImGui::TextColored(kWarn, "Безпека");
+    ImGui::TextColored(kWarn, TR("Безпека"));
     ImGui::PopFont();
     ImGui::TextWrapped(
-        "KairoBoost не втручається в пам'ять чи файли гри (для Fortnite — лише стандартний файл налаштувань) "
+        TR("KairoBoost не втручається в пам'ять чи файли гри (для Fortnite — лише стандартний файл налаштувань) "
         "— тільки налаштування Windows. Усі зміни реєстру зберігаються в резервну копію; кнопка «Відкотити все» на "
-        "сторінці «Твіки» повертає все як було.");
+        "сторінці «Твіки» повертає все як було."));
     EndCard();
 }
 
@@ -2272,11 +2295,11 @@ static void OpenShop() {
 }
 
 static void ProFeatureList() {
-    const char* items[] = {"Порадник — аналіз твого ПК і поради, що вмикати",
-                           "Очистка ОЗУ — вручну, при старті гри, за нестачі пам'яті або за розкладом",
-                           "DNS — тест і вибір найшвидшого сервера, захист від перехоплення",
-                           "Тест мережі — пінг, джитер і втрати до будь-яких серверів",
-                           "Fortnite — налаштування FPS і графіки та пінг до регіонів"};
+    const char* items[] = {TR("Порадник — аналіз твого ПК і поради, що вмикати"),
+                           TR("Очистка ОЗУ — вручну, при старті гри, за нестачі пам'яті або за розкладом"),
+                           TR("DNS — тест і вибір найшвидшого сервера, захист від перехоплення"),
+                           TR("Тест мережі — пінг, джитер і втрати до будь-яких серверів"),
+                           TR("Fortnite — налаштування FPS і графіки та пінг до регіонів")};
     for (auto* it : items) {
         Dot(kFortnite);
         ImGui::TextWrapped("%s", it);
@@ -2290,88 +2313,88 @@ static void UpsellCard(App& a, const char* title, const char* text) {
     ImGui::PopFont();
     HelpText(text);
     ImGui::Spacing();
-    if (AccentButton("Ввести ключ", ImVec2(S(200), S(38)), kFortnite)) {
+    if (AccentButton(TR("Ввести ключ"), ImVec2(S(200), S(38)), kFortnite)) {
         a.prevPage = a.page;
         a.page = PageSettings;
     }
     if (KB_SHOP_URL[0]) {
         ImGui::SameLine();
-        if (ImGui::Button("Купити Pro", ImVec2(S(200), S(38)))) OpenShop();
+        if (FitButton(TR("Купити Pro"), ImVec2(S(200), S(38)))) OpenShop();
     }
     EndCard();
 }
 
 static void UpsellUi(App& a, int page) {
-    const char* names[] = {"", "Порадник", "", "", "", "Очистка ОЗУ", "Тест мережі", "DNS"};
+    const char* names[] = {"", TR("Порадник"), "", "", "", TR("Очистка ОЗУ"), TR("Тест мережі"), "DNS"};
     const char* descs[] = {"",
-                           "Аналізує саме твій ПК — процесор, відеокарту, пам'ять, монітор, мережу — і пояснює, що "
-                           "ввімкнути, а що для тебе не варто.",
+                           TR("Аналізує саме твій ПК — процесор, відеокарту, пам'ять, монітор, мережу — і пояснює, що "
+                           "ввімкнути, а що для тебе не варто."),
                            "", "", "",
-                           "Звільняє оперативну пам'ять і кеш, який не віддається грі: вручну, при старті гри, за нестачі "
-                           "пам'яті або за розкладом.",
-                           "Пінг, джитер і втрати до кількох серверів одночасно, з графіками і вибором найкращого.",
-                           "Справжній тест швидкості DNS-серверів, вибір найшвидшого в один клік і перевірка, чи мережа "
-                           "не перехоплює DNS."};
+                           TR("Звільняє оперативну пам'ять і кеш, який не віддається грі: вручну, при старті гри, за нестачі "
+                           "пам'яті або за розкладом."),
+                           TR("Пінг, джитер і втрати до кількох серверів одночасно, з графіками і вибором найкращого."),
+                           TR("Справжній тест швидкості DNS-серверів, вибір найшвидшого в один клік і перевірка, чи мережа "
+                           "не перехоплює DNS.")};
     Title(names[page], descs[page]);
-    UpsellCard(a, "Це функція KairoBoost Pro", "Онови ліцензію до Pro, щоб відкрити її разом з іншими функціями:");
+    UpsellCard(a, TR("Це функція KairoBoost Pro"), TR("Онови ліцензію до Pro, щоб відкрити її разом з іншими функціями:"));
     ImGui::Spacing();
     BeginCard("prolist", ImVec2(0, 0));
-    SectionTitle("Що входить у Pro");
+    SectionTitle(TR("Що входить у Pro"));
     ProFeatureList();
     EndCard();
 }
 
 static void ActivationRequiredUi(App& a) {
-    Title("Активуй KairoBoost", "Пробний період закінчився. Введи ключ ліцензії, щоб продовжити.");
-    UpsellCard(a, "Потрібен ключ ліцензії",
-               "Ключ надходить на пошту після покупки. Standard — усі твіки, вибір гри, БУСТ і Timer Resolution; "
-               "Pro — ще й порадник, очистка ОЗУ, DNS, тест мережі й налаштування Fortnite.");
+    Title(TR("Активуй KairoBoost"), TR("Пробний період закінчився. Введи ключ ліцензії, щоб продовжити."));
+    UpsellCard(a, TR("Потрібен ключ ліцензії"),
+               TR("Ключ надходить на пошту після покупки. Standard — усі твіки, вибір гри, БУСТ і Timer Resolution; "
+               "Pro — ще й порадник, очистка ОЗУ, DNS, тест мережі й налаштування Fortnite."));
 }
 
 // Розділ «Ліцензія» на сторінці налаштувань
 static void LicenseSection(App& a) {
     lic::Status ls = lic::Get();
     BeginCard("license", ImVec2(0, 0));
-    SectionTitle("Ліцензія");
+    SectionTitle(TR("Ліцензія"));
     if (ls.keyTier != lic::None) {
         Dot(ls.keyTier == lic::Pro ? kFortnite : kGood);
-        ImGui::Text("KairoBoost %s  ·  ключ #%u", lic::TierName(ls.keyTier), ls.serial);
+        ImGui::Text(TR("KairoBoost %s  ·  ключ #%u"), lic::TierName(ls.keyTier), ls.serial);
     } else if (ls.trial) {
         Dot(kWarn);
-        ImGui::TextColored(kWarn, "Пробний Pro: залишилось днів — %d", ls.trialDaysLeft);
+        ImGui::TextColored(kWarn, TR("Пробний Pro: залишилось днів — %d"), ls.trialDaysLeft);
     } else {
         Dot(kBad);
-        ImGui::TextColored(kBad, "Не активовано");
+        ImGui::TextColored(kBad, TR("Не активовано"));
     }
     if (ls.keyTier == lic::Standard && ls.trial)
-        HelpText("Поки діє пробний період, функції Pro теж відкриті.");
+        HelpText(TR("Поки діє пробний період, функції Pro теж відкриті."));
     ImGui::Spacing();
     ImGui::SetNextItemWidth(-S(170));
-    bool enter = ImGui::InputTextWithHint("##key", "Встав ключ ліцензії (XXXXXXXX-XXXXXXXX-…)", a.licKey, sizeof(a.licKey),
+    bool enter = ImGui::InputTextWithHint("##key", TR("Встав ключ ліцензії (XXXXXXXX-XXXXXXXX-…)"), a.licKey, sizeof(a.licKey),
                                           ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    if (AccentButton("Активувати", ImVec2(-1, 0), kFortnite) || enter) {
+    if (AccentButton(TR("Активувати"), ImVec2(-1, 0), kFortnite) || enter) {
         std::string err;
         if (lic::Activate(a.licKey, err)) {
             lic::Status ns = lic::Get();
-            lb::Log("[OK] Ліцензію активовано: KairoBoost %s", lic::TierName(ns.keyTier));
-            a.licMsg = std::string("Активовано: KairoBoost ") + lic::TierName(ns.keyTier);
+            lb::Log(TR("[OK] Ліцензію активовано: KairoBoost %s"), lic::TierName(ns.keyTier));
+            a.licMsg = std::string(TR("Активовано: KairoBoost ")) + lic::TierName(ns.keyTier);
             a.licKey[0] = 0;
             a.tweakStateTime = -1e9;
         } else {
             a.licMsg = err;
         }
     }
-    if (!a.licMsg.empty()) ImGui::TextColored(a.licMsg.rfind("Активовано", 0) == 0 ? kGood : kBad, "%s", a.licMsg.c_str());
+    if (!a.licMsg.empty()) ImGui::TextColored(a.licMsg.rfind(TR("Активовано"), 0) == 0 ? kGood : kBad, "%s", a.licMsg.c_str());
     if (ls.keyTier != lic::None) {
-        if (ImGui::SmallButton("Деактивувати на цьому ПК")) {
+        if (ImGui::SmallButton(TR("Деактивувати на цьому ПК"))) {
             lic::Deactivate();
-            a.licMsg = "Ключ видалено з цього ПК";
+            a.licMsg = TR("Ключ видалено з цього ПК");
         }
     }
     if (KB_SHOP_URL[0]) {
         ImGui::SameLine();
-        if (ImGui::SmallButton(ls.keyTier == lic::Pro ? "Магазин" : "Купити / оновити до Pro")) OpenShop();
+        if (ImGui::SmallButton(ls.keyTier == lic::Pro ? TR("Магазин") : TR("Купити / оновити до Pro"))) OpenShop();
     }
     EndCard();
     ImGui::Spacing();
@@ -2488,8 +2511,13 @@ static bool Choice(const char* label, bool selected, ImVec2 size = ImVec2(0, 0))
     return r;
 }
 
+// Після зміни мови: тексти порадника генеруються під час аналізу — перераховуємо
+static void RefreshAfterLanguage(App& a) {
+    if (a.advStarted && !a.advTask.running) StartAnalysis(a);
+}
+
 static void PageSettingsUi(App& a) {
-    Title("Налаштування", "Вигляд програми, автозапуск і поведінка.");
+    Title(TR("Налаштування"), TR("Вигляд програми, автозапуск і поведінка."));
 #if KB_IS_SALE
     LicenseSection(a);
 #endif
@@ -2498,9 +2526,9 @@ static void PageSettingsUi(App& a) {
 
     // --- Вигляд ---
     BeginCard("look", ImVec2(0, 0));
-    SectionTitle("Вигляд");
-    ImGui::TextColored(kMuted, "Тема");
-    const char* themes[] = {"Темна", "Чорна (OLED)", "Світла"};
+    SectionTitle(TR("Вигляд"));
+    ImGui::TextColored(kMuted, TR("Тема"));
+    const char* themes[] = {TR("Темна"), TR("Чорна (OLED)"), TR("Світла")};
     for (int i = 0; i < ThemeCount; ++i) {
         if (i) ImGui::SameLine();
         if (Choice(themes[i], a.theme == i, ImVec2(S(150), S(36)))) {
@@ -2509,7 +2537,7 @@ static void PageSettingsUi(App& a) {
         }
     }
     ImGui::Spacing();
-    ImGui::TextColored(kMuted, "Колір акценту");
+    ImGui::TextColored(kMuted, TR("Колір акценту"));
     for (int i = 0; i < (int)IM_ARRAYSIZE(kAccents); ++i) {
         if (i) ImGui::SameLine();
         ImGui::PushID(i);
@@ -2523,19 +2551,19 @@ static void PageSettingsUi(App& a) {
         ImVec2 c(p.x + sz / 2, p.y + sz / 2);
         dl->AddCircleFilled(c, sz * 0.40f, ImGui::GetColorU32(kAccents[i].color));
         if (a.accentIdx == i) dl->AddCircle(c, sz * 0.49f, ImGui::GetColorU32(kText), 0, S(2));
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", kAccents[i].name);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", TR(kAccents[i].name));
         ImGui::PopID();
     }
     ImGui::SameLine(0, S(18));
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(kMuted, "Свій:");
+    ImGui::TextColored(kMuted, TR("Свій:"));
     ImGui::SameLine();
     if (ImGui::ColorEdit3("##custom", a.accentCustom, ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel)) {
         a.accentIdx = -1;
         changed = true;
     }
     ImGui::Spacing();
-    ImGui::TextColored(kMuted, "Розмір інтерфейсу");
+    ImGui::TextColored(kMuted, TR("Розмір інтерфейсу"));
     const float scales[] = {0.9f, 1.0f, 1.1f, 1.25f};
     const char* scaleNames[] = {"90%", "100%", "110%", "125%"};
     for (int i = 0; i < 4; ++i) {
@@ -2546,11 +2574,11 @@ static void PageSettingsUi(App& a) {
         }
     }
     ImGui::Spacing();
-    ImGui::TextColored(kMuted, "Заокруглення кутів");
+    ImGui::TextColored(kMuted, TR("Заокруглення кутів"));
     ImGui::SetNextItemWidth(S(330));
     if (ImGui::SliderFloat("##round", &a.rounding, 0.0f, 16.0f, "%.0f")) changed = true;
     ImGui::Spacing();
-    if (ImGui::Button("Скинути вигляд", ImVec2(S(180), S(34)))) {
+    if (FitButton(TR("Скинути вигляд"), ImVec2(S(180), S(34)))) {
         a.theme = ThemeDark;
         a.accentIdx = 0;
         a.uiScale = 1.0f;
@@ -2562,45 +2590,47 @@ static void PageSettingsUi(App& a) {
     // --- Програма ---
     ImGui::Spacing();
     BeginCard("behav", ImVec2(0, 0));
-    SectionTitle("Програма");
-    if (SettingRow("auto", "Запускати разом з Windows",
-                   "KairoBoost стартує при вході в систему, одразу в треї, без запиту прав адміністратора.",
+    SectionTitle(TR("Програма"));
+    if (SettingRow("auto", TR("Запускати разом з Windows"),
+                   TR("KairoBoost стартує при вході в систему, одразу в треї, без запиту прав адміністратора."),
                    a.autostart == 1, a.tweakTask.running)) {
         bool want = a.autostart != 1;
         RunTweakJob(a, "autostart", [&a, want] {
             bool ok = SetAutostart(want) == want;
             a.autostart = -1;  // перечитати
-            lb::Log("[%s] Автозапуск %s", ok ? "OK" : "ПОМИЛКА", want ? "увімкнено" : "вимкнено");
+            lb::Log(TR("[%s] Автозапуск %s"), ok ? "OK" : TR("ПОМИЛКА"), want ? TR("увімкнено") : TR("вимкнено"));
         });
     }
-    if (SettingRow("boost", "Вмикати БУСТ при запуску програми",
-                   "Режим гри стартує сам і чекає на гру. Разом з автозапуском — нічого не треба натискати перед грою.",
+    if (SettingRow("boost", TR("Вмикати БУСТ при запуску програми"),
+                   TR("Режим гри стартує сам і чекає на гру. Разом з автозапуском — нічого не треба натискати перед грою."),
                    a.autoBoost)) {
         a.autoBoost = !a.autoBoost;
         SaveSettings(a);
     }
-    if (SettingRow("min", "Ховати KairoBoost, коли гра запущена",
-                   "Вікно не малюється під час гри — програма майже не використовує ресурси.", a.minimizeOnGame)) {
+    if (SettingRow("min", TR("Ховати KairoBoost, коли гра запущена"),
+                   TR("Вікно не малюється під час гри — програма майже не використовує ресурси."), a.minimizeOnGame)) {
         a.minimizeOnGame = !a.minimizeOnGame;
         SaveSettings(a);
     }
-    if (SettingRow("tray", "Хрестик ховає програму в трей",
-                   "Закриття вікна не вимикає буст. Повністю вийти — правою кнопкою по значку в треї → «Вихід».",
+    if (SettingRow("tray", TR("Хрестик ховає програму в трей"),
+                   TR("Закриття вікна не вимикає буст. Повністю вийти — правою кнопкою по значку в треї → «Вихід»."),
                    a.closeToTray)) {
         a.closeToTray = !a.closeToTray;
         SaveSettings(a);
     }
     ImGui::Spacing();
     ImGui::PushFont(g_fontBold);
-    ImGui::TextUnformatted("Мова");
+    ImGui::TextUnformatted(TR("Мова"));
     ImGui::PopFont();
     ImGui::SetNextItemWidth(S(240));
-    if (ImGui::BeginCombo("##lang", "Українська")) {
-        ImGui::Selectable("Українська", true);
-        ImGui::BeginDisabled();
-        ImGui::Selectable("English (скоро)", false);
-        ImGui::Selectable("Deutsch (скоро)", false);
-        ImGui::EndDisabled();
+    if (ImGui::BeginCombo("##lang", i18n::Name(i18n::GetLang()))) {
+        for (int l = 0; l < i18n::COUNT; ++l) {
+            if (ImGui::Selectable(i18n::Name(l), l == i18n::GetLang()) && l != i18n::GetLang()) {
+                i18n::SetLang(l);
+                SaveSettings(a);
+                RefreshAfterLanguage(a);
+            }
+        }
         ImGui::EndCombo();
     }
     EndCard();
@@ -2608,15 +2638,15 @@ static void PageSettingsUi(App& a) {
     // --- Про програму ---
     ImGui::Spacing();
     BeginCard("about", ImVec2(0, 0));
-    SectionTitle("Про програму");
-    ImGui::Text("%s  ·  версія %s", KB_ED("KairoBoost", "KairoBoost Pro"), KB_VERSION);
-    HelpText(KB_ED("Оптимізатор Windows для Fortnite.", "Оптимізатор Windows для ігор."));
-    HelpText("Інтерфейс: Dear ImGui (ліцензія MIT).");
+    SectionTitle(TR("Про програму"));
+    ImGui::Text(TR("%s  ·  версія %s"), KB_ED("KairoBoost", "KairoBoost Pro"), KB_VERSION);
+    HelpText(KB_ED(TR("Оптимізатор Windows для Fortnite."), TR("Оптимізатор Windows для ігор.")));
+    HelpText(TR("Інтерфейс: Dear ImGui (ліцензія MIT)."));
 #if KB_IS_SALE
-    HelpText("Не пов'язано з Epic Games, Valve, Riot Games, Activision, Blizzard, Ubisoft та іншими видавцями ігор. "
-             "Назви ігор належать їхнім власникам.");
+    HelpText(TR("Не пов'язано з Epic Games, Valve, Riot Games, Activision, Blizzard, Ubisoft та іншими видавцями ігор. "
+             "Назви ігор належать їхнім власникам."));
 #endif
-    if (ImGui::Button("Відкрити папку налаштувань", ImVec2(S(260), S(34)))) {
+    if (FitButton(TR("Відкрити папку налаштувань"), ImVec2(S(260), S(34)))) {
         std::string dir = lb::GetEnv("APPDATA") + "\\KairoBoost";
         ShellExecuteA(nullptr, "open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     }
@@ -2668,7 +2698,7 @@ static void GearButton(App& a) {
     ImU32 hole = ImGui::GetColorU32(hovered || active ? ImVec4(0, 0, 0, 0) : kBg);
     DrawGear(dl, c, size * 0.32f, col, hole);
     if (hovered || active) dl->AddCircleFilled(c, size * 0.32f * 0.34f, ImGui::GetColorU32(kBg), 24);
-    if (hovered) ImGui::SetTooltip("Налаштування");
+    if (hovered) ImGui::SetTooltip(TR("Налаштування"));
     if (clicked) {
         if (active) {
             a.page = a.prevPage;
@@ -2716,12 +2746,12 @@ static void DrawUi(App& a) {
     }
 #endif
     ImGui::PopFont();
-    ImGui::TextColored(kMuted, KB_ED("оптимізатор для Fortnite", "оптимізатор для ігор"));
+    ImGui::TextColored(kMuted, KB_ED(TR("оптимізатор для Fortnite"), TR("оптимізатор для ігор")));
     ImGui::Dummy(ImVec2(0, S(14)));
 
-    const char* names[PageCount] = {"Головна",     "Порадник",    KB_ED("Fortnite", "Гра"),    "Твіки",     "Timer Resolution",
-                                    "Очистка ОЗУ", "Тест мережі", "DNS",       "Режим гри",
-                                    "Як це працює", "Налаштування"};
+    const char* names[PageCount] = {TR("Головна"),     TR("Порадник"),    KB_ED("Fortnite", TR("Гра")),    TR("Твіки"),     "Timer Resolution",
+                                    TR("Очистка ОЗУ"), TR("Тест мережі"), "DNS",       TR("Режим гри"),
+                                    TR("Як це працює"), TR("Налаштування")};
     for (int i = 0; i < PageSettings; ++i) {  // «Налаштування» — окремо, кнопкою-шестернею
         bool sel = a.page == i;
         ImVec4 acc = i == PageFortnite ? kFortnite : kAccent;
@@ -2748,14 +2778,14 @@ static void DrawUi(App& a) {
     float bottom = ImGui::GetWindowHeight() - S(18) - ImGui::GetTextLineHeightWithSpacing() * 4;
     if (ImGui::GetCursorPosY() < bottom) ImGui::SetCursorPosY(bottom);
     Dot(a.elevated ? kGood : kBad);
-    ImGui::TextColored(a.elevated ? kMuted : kBad, a.elevated ? "Адміністратор" : "Без прав адміна");
+    ImGui::TextColored(a.elevated ? kMuted : kBad, a.elevated ? TR("Адміністратор") : TR("Без прав адміна"));
     Dot(a.gameTask.running ? kGood : kMuted);
-    ImGui::TextColored(kMuted, a.gameTask.running ? "Буст активний" : "Буст вимкнено");
+    ImGui::TextColored(kMuted, a.gameTask.running ? TR("Буст активний") : TR("Буст вимкнено"));
     Dot(a.lowPower ? kAccent2 : kMuted);
-    ImGui::TextColored(kMuted, a.lowPower ? "Економний режим" : "Звичайний режим");
+    ImGui::TextColored(kMuted, a.lowPower ? TR("Економний режим") : TR("Звичайний режим"));
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Під час гри KairoBoost знижує свій пріоритет, працює в режимі ефективності Windows\n"
-                          "і рідко перемальовує вікно, щоб не забирати ресурси в гри.");
+        ImGui::SetTooltip(TR("Під час гри KairoBoost знижує свій пріоритет, працює в режимі ефективності Windows\n"
+                          "і рідко перемальовує вікно, щоб не забирати ресурси в гри."));
     ImGui::TextColored(kMuted, "Windows build %lu", a.build);
     ImGui::EndChild();
     ImGui::PopStyleVar();
@@ -2769,7 +2799,7 @@ static void DrawUi(App& a) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(24), S(20)));
     ImGui::BeginChild("main", ImVec2(0, -logH), ImGuiChildFlags_AlwaysUseWindowPadding);
     if (!a.elevated) {
-        InfoBox("Програма запущена без прав адміністратора — твіки, QoS і очистка ОЗУ не спрацюють.", kBad);
+        InfoBox(TR("Програма запущена без прав адміністратора — твіки, QoS і очистка ОЗУ не спрацюють."), kBad);
         ImGui::Spacing();
     }
 #if KB_IS_SALE
@@ -2798,9 +2828,9 @@ static void DrawUi(App& a) {
     ImGui::PushStyleColor(ImGuiCol_ChildBg, kLogBg);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(16), S(10)));
     ImGui::BeginChild("log", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
-    ImGui::TextColored(kMuted, "ЖУРНАЛ");
+    ImGui::TextColored(kMuted, TR("ЖУРНАЛ"));
     ImGui::SameLine(ImGui::GetContentRegionMax().x - S(80));
-    if (ImGui::SmallButton("Очистити")) {
+    if (ImGui::SmallButton(TR("Очистити"))) {
         std::lock_guard<std::mutex> l(a.logMutex);
         a.log.clear();
     }
@@ -2810,7 +2840,7 @@ static void DrawUi(App& a) {
         for (auto& line : a.log) {
             ImVec4 c = kText;
             if (line.find("[OK]") != std::string::npos) c = kGood;
-            else if (line.find("[!]") != std::string::npos || line.find("[ПОМИЛКА]") != std::string::npos) c = kBad;
+            else if (line.find("[!]") != std::string::npos || line.find(TR("[ПОМИЛКА]")) != std::string::npos) c = kBad;
             ImGui::PushStyleColor(ImGuiCol_Text, c);
             ImGui::TextUnformatted(line.c_str());
             ImGui::PopStyleColor();
@@ -3003,8 +3033,8 @@ static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!g_reallyQuit && g_app && g_app->closeToTray) {
                 HideWindow(hwnd, true);
                 if (!g_app->trayHintShown) {
-                    TrayBalloon(L"KairoBoost працює у треї",
-                                L"Буст і таймер продовжують працювати. Вийти: правою кнопкою по значку → Вихід.");
+                    TrayBalloon(i18n::TrW("KairoBoost працює у треї").c_str(),
+                                i18n::TrW("Буст і таймер продовжують працювати. Вийти: правою кнопкою по значку → Вихід.").c_str());
                     g_app->trayHintShown = true;
                     SaveSettings(*g_app);
                 }
@@ -3020,9 +3050,9 @@ static LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 ShowFromTray(hwnd);
             } else if (LOWORD(lp) == WM_RBUTTONUP || LOWORD(lp) == WM_CONTEXTMENU) {
                 HMENU m = CreatePopupMenu();
-                AppendMenuW(m, MF_STRING, ID_TRAY_OPEN, L"Відкрити KairoBoost");
+                AppendMenuW(m, MF_STRING, ID_TRAY_OPEN, i18n::TrW("Відкрити KairoBoost").c_str());
                 AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-                AppendMenuW(m, MF_STRING, ID_TRAY_EXIT, L"Вихід");
+                AppendMenuW(m, MF_STRING, ID_TRAY_EXIT, i18n::TrW("Вихід").c_str());
                 SetMenuDefaultItem(m, ID_TRAY_OPEN, FALSE);
                 POINT pt;
                 GetCursorPos(&pt);
@@ -3075,9 +3105,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
 
     App app;
     g_app = &app;
+    i18n::SetLang(KB_ED(i18n::UK, i18n::SystemDefault()));  // до LoadSettings: мова за замовчуванням
     lb::SetLogSink([](const std::string& s) { AddLog(s); });
     if (!lb::Init()) {
-        MessageBoxW(nullptr, L"Не вдалося завантажити функції таймера з ntdll.dll", L"KairoBoost", MB_ICONERROR);
+        MessageBoxW(nullptr, i18n::TrW("Не вдалося завантажити функції таймера з ntdll.dll").c_str(), L"KairoBoost", MB_ICONERROR);
         return 1;
     }
     app.elevated = lb::IsElevated();
@@ -3094,8 +3125,8 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
         tw::SetKeyRepeat(app.kbDelay, app.kbInterval);
     }
     app.resMs = app.gameRes;
-    lb::Log("KairoBoost запущено. Windows build %lu%s", app.build,
-            app.elevated ? "" : " — [!] без прав адміністратора");
+    lb::Log(TR("KairoBoost запущено. Windows build %lu%s"), app.build,
+            app.elevated ? "" : TR(" — [!] без прав адміністратора"));
 
     WNDCLASSEXW wc{sizeof(wc), CS_CLASSDC, WndProc, 0, 0, inst, LoadIconW(inst, MAKEINTRESOURCEW(1)), nullptr,
                    nullptr, nullptr, L"KairoBoostWnd", nullptr};
@@ -3120,7 +3151,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
 
     if (!CreateDevice(hwnd)) {
         CleanupDevice();
-        MessageBoxW(nullptr, L"Не вдалося ініціалізувати DirectX 11", L"KairoBoost", MB_ICONERROR);
+        MessageBoxW(nullptr, i18n::TrW("Не вдалося ініціалізувати DirectX 11").c_str(), L"KairoBoost", MB_ICONERROR);
         return 1;
     }
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");

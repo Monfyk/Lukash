@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "dns.h"
 
 #include "core.h"
@@ -239,14 +240,14 @@ static void SaveOriginal(const AdapterEx& a) {
 bool Apply(const Provider& p) {
     auto list = List();
     if (list.empty()) {
-        lb::Log("[!] Не знайдено активного підключення до інтернету");
+        lb::Log(TR("[!] Не знайдено активного підключення до інтернету"));
         return false;
     }
     for (auto& a : list) {
         SaveOriginal(a);
         SetStatic("ipv4", a.index, {p.v4[0], p.v4[1]});
         if (a.index6 && p.v6[0]) SetStatic("ipv6", a.index6, {p.v6[0], p.v6[1]});
-        lb::Log("[OK] DNS %s встановлено для «%s»", p.name, a.name.c_str());
+        lb::Log(TR("[OK] DNS %s встановлено для «%s»"), p.name, a.name.c_str());
     }
     lb::FlushDns();
     return true;
@@ -267,14 +268,14 @@ bool Restore() {
         }
         lb::StateDelete("dns4|" + a.guid);
         lb::StateDelete("dns6|" + a.guid);
-        lb::Log("[OK] DNS для «%s» повернуто як було", a.name.c_str());
+        lb::Log(TR("[OK] DNS для «%s» повернуто як було"), a.name.c_str());
     }
     if (!any) {
         // KairoBoost нічого не змінював — просто вмикаємо автоматичний DNS від провайдера
         for (auto& a : List()) {
             SetDhcp("ipv4", a.index);
             if (a.index6) SetDhcp("ipv6", a.index6);
-            lb::Log("[OK] Автоматичний DNS для «%s»", a.name.c_str());
+            lb::Log(TR("[OK] Автоматичний DNS для «%s»"), a.name.c_str());
         }
     }
     lb::FlushDns();

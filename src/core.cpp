@@ -1,3 +1,4 @@
+#include "i18n.h"
 #include "core.h"
 
 #include <ws2tcpip.h>
@@ -298,21 +299,21 @@ ULONG AutoTuneResolution(const std::atomic<bool>* cancel) {
     ULONG start = std::max<ULONG>(finest, 5000);
     ULONG best = start;
     double bestScore = 1e9;
-    Log("Авто-підбір Timer Resolution...");
+    Log(TR("Авто-підбір Timer Resolution..."));
     for (ULONG v = start; v <= 5200; v += 20) {
         if (cancel && *cancel) break;
         if (!TimerHold(v)) continue;
         Sleep(50);
         SleepStats s = MeasureSleep1(150);
         double score = std::fabs(s.avg - 1.0) + 0.1 * (s.max - s.avg);
-        Log("  %.4f мс -> Sleep(1) = %.3f мс (макс %.3f)", v / 10000.0, s.avg, s.max);
+        Log(TR("  %.4f мс -> Sleep(1) = %.3f мс (макс %.3f)"), v / 10000.0, s.avg, s.max);
         if (score < bestScore) {
             bestScore = score;
             best = v;
         }
     }
     TimerHold(best);
-    Log("Найкраще значення: %.4f мс (утримується)", best / 10000.0);
+    Log(TR("Найкраще значення: %.4f мс (утримується)"), best / 10000.0);
     return best;
 }
 
@@ -630,7 +631,7 @@ void FlushDns() {
     HMODULE dns = LoadLibraryA("dnsapi.dll");
     auto fn = dns ? (Flush_t)(void*)GetProcAddress(dns, "DnsFlushResolverCache") : nullptr;
     bool ok = fn && fn();
-    Log("[%s] DNS-кеш очищено", ok ? "OK" : "ПОМИЛКА");
+    Log(TR("[%s] DNS-кеш очищено"), ok ? "OK" : TR("ПОМИЛКА"));
     if (dns) FreeLibrary(dns);
 }
 
@@ -687,8 +688,8 @@ CleanResult CleanMemory(const std::vector<std::string>& exclude, bool purgeStand
     }
     MemInfo after = GetMemInfo();
     r.freedBytes = (LONGLONG)after.avail - (LONGLONG)before.avail;
-    Log("[OK] Очистка ОЗУ: звільнено %.0f МБ (процесів: %d, standby: %s)", r.freedBytes / 1048576.0, r.trimmed,
-        r.standbyPurged ? "очищено" : (purgeStandby ? "без змін" : "не чіпали"));
+    Log(TR("[OK] Очистка ОЗУ: звільнено %.0f МБ (процесів: %d, standby: %s)"), r.freedBytes / 1048576.0, r.trimmed,
+        r.standbyPurged ? TR("очищено") : (purgeStandby ? TR("без змін") : TR("не чіпали")));
     return r;
 }
 
@@ -793,11 +794,11 @@ PingResult Ping(const std::string& target, int count, const SampleFn& sample, co
 
 void LogPing(const PingResult& r) {
     if (!r.resolved)
-        Log("%s: не вдалося знайти адресу", r.target.c_str());
+        Log(TR("%s: не вдалося знайти адресу"), r.target.c_str());
     else if (!r.received)
-        Log("%s (%s): немає відповідей (100%% втрат)", r.target.c_str(), r.ip.c_str());
+        Log(TR("%s (%s): немає відповідей (100%% втрат)"), r.target.c_str(), r.ip.c_str());
     else
-        Log("%s (%s): мін %.1f / сер %.1f / макс %.1f мс, джитер %.1f мс, втрати %.0f%%", r.target.c_str(),
+        Log(TR("%s (%s): мін %.1f / сер %.1f / макс %.1f мс, джитер %.1f мс, втрати %.0f%%"), r.target.c_str(),
             r.ip.c_str(), r.min, r.avg, r.max, r.jitter, r.Loss());
 }
 
@@ -838,12 +839,12 @@ DWORD FindProcess(const std::string& exe) {
 
 void RunGameMode(const std::string& exe, ULONG resolution, const std::atomic<bool>& stop, std::atomic<DWORD>* gamePid,
                  const std::function<void(DWORD)>& onStart) {
-    Log("Режим гри: %s", exe.c_str());
+    Log(TR("Режим гри: %s"), exe.c_str());
     ULONG actual = 0;
     if (TimerHold(resolution, &actual))
-        Log("[OK] Timer Resolution утримується: %.4f мс", actual / 10000.0);
+        Log(TR("[OK] Timer Resolution утримується: %.4f мс"), actual / 10000.0);
     else
-        Log("[!] Не вдалося встановити Timer Resolution");
+        Log(TR("[!] Не вдалося встановити Timer Resolution"));
 
     bool waitingShown = false;
     while (!stop) {
@@ -851,7 +852,7 @@ void RunGameMode(const std::string& exe, ULONG resolution, const std::atomic<boo
         if (!pid) {
             if (gamePid) *gamePid = 0;
             if (!waitingShown) {
-                Log("Чекаю на запуск %s...", exe.c_str());
+                Log(TR("Чекаю на запуск %s..."), exe.c_str());
                 waitingShown = true;
             }
             for (int i = 0; i < 10 && !stop; ++i) Sleep(100);
@@ -859,20 +860,20 @@ void RunGameMode(const std::string& exe, ULONG resolution, const std::atomic<boo
         }
         waitingShown = false;
         if (gamePid) *gamePid = pid;
-        Log("Гру знайдено (PID %lu)", pid);
+        Log(TR("Гру знайдено (PID %lu)"), pid);
         if (onStart) onStart(pid);
 
         HANDLE h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid);
         if (h) {
-            Log("[%s] Пріоритет процесу: High", SetPriorityClass(h, HIGH_PRIORITY_CLASS) ? "OK" : "ПОМИЛКА");
+            Log(TR("[%s] Пріоритет процесу: High"), SetPriorityClass(h, HIGH_PRIORITY_CLASS) ? "OK" : TR("ПОМИЛКА"));
             if (DisablePowerThrottling(h, PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
                                               PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION))
-                Log("[OK] EcoQoS / power throttling для гри вимкнено");
+                Log(TR("[OK] EcoQoS / power throttling для гри вимкнено"));
             else
-                Log("EcoQoS: ця версія Windows не підтримує керування (пропущено)");
+                Log(TR("EcoQoS: ця версія Windows не підтримує керування (пропущено)"));
         } else {
             // Ігри з античитом (Fortnite + EasyAntiCheat) захищають свій процес — це нормально.
-            Log("Процес захищений античитом — пріоритет ставиться через твік «Високий пріоритет CPU» (Fortnite).");
+            Log(TR("Процес захищений античитом — пріоритет ставиться через твік «Високий пріоритет CPU» (Fortnite)."));
             h = OpenProcess(SYNCHRONIZE, FALSE, pid);
         }
         if (h) {
@@ -884,11 +885,11 @@ void RunGameMode(const std::string& exe, ULONG resolution, const std::atomic<boo
                 for (int i = 0; i < 10 && !stop; ++i) Sleep(100);
         }
         if (gamePid) *gamePid = 0;
-        if (!stop) Log("Гру закрито. Чекаю наступного запуску...");
+        if (!stop) Log(TR("Гру закрито. Чекаю наступного запуску..."));
     }
     TimerRelease();
     if (gamePid) *gamePid = 0;
-    Log("Режим гри зупинено, Timer Resolution відпущено.");
+    Log(TR("Режим гри зупинено, Timer Resolution відпущено."));
 }
 
 }  // namespace lb
