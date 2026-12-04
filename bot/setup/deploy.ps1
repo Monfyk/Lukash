@@ -120,13 +120,44 @@ if (-not $done) {
     Write-Host "Має з'явитися «Готово: бот підключено ✅»."
 }
 
+# --- 8. Файл програми для покупців ---------------------------------------------------
+Step "Завантажую програму в бота"
+$exe = Get-ChildItem -Path @($PSScriptRoot, "$env:USERPROFILE\Downloads", "$env:USERPROFILE\Desktop") -Filter "KairoBoostPro*.exe" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $exe) {
+    Write-Host "KairoBoostPro.exe не знайдено — надішли його боту вручну з підписом /setfile." -ForegroundColor Yellow
+} else {
+    Write-Host ("Файл: " + $exe.FullName)
+    # Надсилаємо файл у твій чат з ботом — Telegram зберігає його і дає ідентифікатор для повторної видачі
+    $resp = & curl.exe -s -F "chat_id=$adminId" -F "document=@$($exe.FullName)" -F "caption=KairoBoostPro.exe — цей файл бот видає покупцям" "https://api.telegram.org/bot$botToken/sendDocument"
+    $j = $null
+    try { $j = $resp | ConvertFrom-Json } catch {}
+    if (-not $j -or -not $j.ok) {
+        Write-Host "Не вдалося надіслати файл: $resp" -ForegroundColor Yellow
+        Write-Host "Напиши своєму боту /start і запусти скрипт ще раз (або надішли exe боту з підписом /setfile)." -ForegroundColor Yellow
+    } else {
+        $value = @{ file_id = $j.result.document.file_id; name = $exe.Name; date = (Get-Date).ToString("o") } | ConvertTo-Json -Compress
+        $tmp = Join-Path $env:TEMP "kairoboost_file.json"
+        [IO.File]::WriteAllText($tmp, $value)
+        npx --yes wrangler@3 kv key put file --namespace-id=$kvId --path=$tmp --remote
+        $ok = $LASTEXITCODE -eq 0
+        if (-not $ok) {  # старіші версії wrangler не знають --remote (і так пишуть у хмару)
+            npx --yes wrangler@3 kv key put file --namespace-id=$kvId --path=$tmp
+            $ok = $LASTEXITCODE -eq 0
+        }
+        Remove-Item $tmp -ErrorAction SilentlyContinue
+        if ($ok) { Write-Host "Програму додано — бот видаватиме її покупцям ✅" -ForegroundColor Green }
+        else { Write-Host "Файл надіслано, але не вдалося зберегти в сховище — надішли exe боту з підписом /setfile." -ForegroundColor Yellow }
+    }
+}
+
 Remove-Item "wrangler.toml" -ErrorAction SilentlyContinue
 $botToken = $null; $signingKey = $null
 
 Write-Host ""
 Write-Host "ГОТОВО ✅" -ForegroundColor Green
 Write-Host "1. Відкрий свого бота в Telegram і напиши /start"
-Write-Host "2. Надішли боту файл KairoBoostPro.exe з підписом /setfile"
-Write-Host "3. Перевір: /give $adminId pro — має прийти ключ і файл"
+Write-Host "2. Перевір: /give $adminId pro — має прийти ключ і файл програми"
+Write-Host "Нова версія програми: поклади новий KairoBoostPro.exe поруч зі скриптом і запусти START.bat ще раз."
 Write-Host "Адреса бота на Cloudflare: $workerUrl"
 Read-Host "Натисни Enter, щоб закрити"
