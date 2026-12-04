@@ -2,6 +2,8 @@
 # Запуск: двічі клацни START.bat у цій папці.
 $ErrorActionPreference = "Continue"  # попередження wrangler у stderr не мають зупиняти скрипт
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+# Windows PowerShell 5 за замовчуванням використовує старий TLS, який Cloudflare не приймає
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Set-Location -Path $PSScriptRoot
 
 function Step($t) { Write-Host ""; Write-Host "==> $t" -ForegroundColor Cyan }
@@ -98,11 +100,25 @@ if ($LASTEXITCODE -ne 0) { Fail "Не вдалося зберегти секре
 
 # --- 7. Підключення до Telegram -----------------------------------------------------
 Step "Підключаю бота до Telegram"
-Start-Sleep -Seconds 5
-try {
-    $r = Invoke-WebRequest -UseBasicParsing -Uri "$workerUrl/setup?key=$webhookSecret"
-    Write-Host ([System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()))
-} catch { Fail "Бот завантажено, але не вдалося підключити до Telegram: $($_.Exception.Message). Запусти скрипт ще раз через хвилину." }
+# Нова адреса *.workers.dev вмикається не миттєво — пробуємо кілька разів
+$setupUrl = "$workerUrl/setup?key=$webhookSecret"
+$done = $false
+for ($i = 1; $i -le 12 -and -not $done; $i++) {
+    try {
+        $r = Invoke-WebRequest -UseBasicParsing -Uri $setupUrl -TimeoutSec 20
+        Write-Host ([System.Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()))
+        $done = $true
+    } catch {
+        Write-Host "Адреса ще не готова, чекаю 15 с... ($i/12)"
+        Start-Sleep -Seconds 15
+    }
+}
+if (-not $done) {
+    Write-Host ""
+    Write-Host "Не вдалося підключити автоматично. Відкрий це посилання в браузері через кілька хвилин:" -ForegroundColor Yellow
+    Write-Host $setupUrl -ForegroundColor Yellow
+    Write-Host "Має з'явитися «Готово: бот підключено ✅»."
+}
 
 Remove-Item "wrangler.toml" -ErrorAction SilentlyContinue
 $botToken = $null; $signingKey = $null
