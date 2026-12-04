@@ -4,11 +4,14 @@ import asyncio
 import hashlib
 import html
 import logging
+import os
 import re
+import ssl
 import time
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
+from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.filters import Command, CommandStart
 from aiogram.types import (
     CallbackQuery,
@@ -392,6 +395,17 @@ async def cb_delete(cq: CallbackQuery) -> None:
 
 
 # ---------- запуск ----------
+def make_tg_session() -> AiohttpSession:
+    """Сесія Telegram, що поважає HTTPS_PROXY і SSL_CERT_FILE (корпоративні мережі, проксі)."""
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
+    session = AiohttpSession(proxy=proxy) if proxy else AiohttpSession()
+    cafile = os.environ.get("SSL_CERT_FILE")
+    if cafile and os.path.exists(cafile):
+        session._connector_init["ssl"] = ssl.create_default_context(cafile=cafile)
+    return session
+
+
+
 async def main() -> None:
     global db
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -403,7 +417,7 @@ async def main() -> None:
     client = make_client()
     stores.update(build_stores(client, config.ZARA_LOCALE))
 
-    bot = Bot(config.BOT_TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
+    bot = Bot(config.BOT_TOKEN, session=make_tg_session(), default=DefaultBotProperties(parse_mode="HTML"))
     dp = Dispatcher()
     dp.include_router(router)
 
