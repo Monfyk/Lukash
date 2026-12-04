@@ -1,0 +1,20 @@
+KairoBoost — bot profile (English)
+
+Name:
+KairoBoost — Game Optimizer
+
+About (BotFather → Edit About, max 120):
+Windows optimizer for gamers: lower input lag, steadier FPS. Pay with Stars ⭐ and get your key instantly.
+
+Description (BotFather → Edit Description, max 512):
+KairoBoost — an honest Windows optimizer for games.
+
+⚡ One-click BOOST: Timer Resolution, game priority, game mode
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL and more
+🛠 25+ Windows tweaks — undo any of them in one click
+💎 Pro: PC advisor, RAM cleaner, fastest DNS, network test
+
+Pay with Telegram Stars — your license key and the app arrive right here. 7-day free Pro trial.
+No fake "-50 ping" promises. Never touches game files or memory.
+
+Picture: avatar.png (BotFather → Edit Botpic)

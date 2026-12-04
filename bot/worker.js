@@ -221,8 +221,8 @@ App language: Ukrainian for now — English and German are coming in an update.`
     refunded: "Your Stars have been refunded. Sorry it didn't work out 🙏",
     cmdStart: "Main menu", cmdBuy: "Buy a license", cmdKeys: "My keys", cmdTerms: "Terms of purchase",
     cmdSupport: "Support", cmdLang: "Language",
-    shortDesc: "KairoBoost — a Windows optimizer for games. Your key right after payment ⭐",
-    desc: "Lower input lag, steadier FPS and priority for your game. Pay with Telegram Stars — the key and the app arrive in the chat instantly.",
+    shortDesc: "Windows optimizer for gamers: lower input lag, steadier FPS. Pay with Stars ⭐ and get your key instantly.",
+    desc: "KairoBoost — an honest Windows optimizer for games.\n\n⚡ One-click BOOST: Timer Resolution, game priority, game mode\n🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL and more\n🛠 25+ Windows tweaks — undo any of them in one click\n💎 Pro: PC advisor, RAM cleaner, fastest DNS, network test\n\nPay with Telegram Stars — your license key and the app arrive right here. 7-day free Pro trial.\nNo fake \"-50 ping\" promises. Never touches game files or memory.",
   },
   de: {
     about: `<b>KairoBoost</b> — ein Windows-Optimierer für Spiele 🎮
