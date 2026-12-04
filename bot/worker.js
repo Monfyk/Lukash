@@ -115,10 +115,14 @@ async function addPurchase(env, uid, rec) {
 }
 
 // ---------------------------------------------------------------------------
-// Тексти
+// Тексти (українська, англійська, німецька)
 // ---------------------------------------------------------------------------
 
-const ABOUT = `<b>KairoBoost</b> — оптимізатор Windows для ігор 🎮
+const LANGS = { uk: "🇺🇦 Українська", en: "🇬🇧 English", de: "🇩🇪 Deutsch" };
+
+const T = {
+  uk: {
+    about: `<b>KairoBoost</b> — оптимізатор Windows для ігор 🎮
 
 Чесно: менша затримка вводу, стабільніший FPS і пріоритет для гри — без «чарівних -50 пінгу».
 
@@ -135,87 +139,234 @@ const ABOUT = `<b>KairoBoost</b> — оптимізатор Windows для іг�
 • Налаштування Fortnite (FPS, графіка) і пінг до регіонів
 
 Перші 7 днів після встановлення — пробний Pro безкоштовно.
-Windows 10/11 · не чіпає файли й пам'ять гри.`;
-
-const TERMS = `<b>Умови покупки</b>
+Windows 10/11 · не чіпає файли й пам'ять гри.`,
+    terms: `<b>Умови покупки</b>
 
 • Ти купуєш ліцензію KairoBoost для особистого використання. Ключ — для одного користувача.
 • Програма змінює лише налаштування Windows; усі зміни можна відкотити кнопкою «Відкотити все».
 • Результат залежить від твого ПК і мережі; конкретний приріст FPS чи пінгу не гарантується.
 • Повернення: протягом 14 днів, якщо програма не працює на твоєму ПК — напиши в /paysupport.
-• KairoBoost не пов'язаний з Epic Games, Valve, Riot Games та іншими видавцями ігор.`;
+• KairoBoost не пов'язаний з Epic Games, Valve, Riot Games та іншими видавцями ігор.`,
+    footer: "Умови: /terms · Підтримка: /paysupport · Мова: /language",
+    btnStd: "🛒 Standard — {p} ⭐", btnPro: "💎 Pro — {p} ⭐", btnUp: "💎 Оновити до Pro — {p} ⭐",
+    btnAbout: "ℹ️ Що вміє", btnKeys: "🔑 Мої ключі", btnDownload: "📥 Завантажити програму", btnSupport: "💬 Підтримка",
+    btnLang: "🌐 Мова",
+    titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Оновлення до KairoBoost Pro",
+    descStd: "Ліцензія Standard: БУСТ, вибір гри, усі твіки Windows.",
+    descPro: "Ліцензія Pro: усе зі Standard + порадник, очистка ОЗУ, DNS, тест мережі, налаштування Fortnite.",
+    alreadyPro: "У тебе вже є Pro 💎", upOnlyStd: "Оновлення до Pro — для власників Standard.",
+    alreadyHave: "У тебе вже є ця ліцензія — /mykeys",
+    priceChanged: "Ціна змінилась — відкрий меню /start і спробуй ще раз.",
+    noFile: "Програма ось-ось з'явиться тут — спробуй трохи пізніше 🙏",
+    fileCaption: "Запусти KairoBoostPro.exe і дозволь права адміністратора. Якщо Windows покаже «Windows захистила ваш ПК» — «Докладніше» → «Однаково запустити».\nКлюч вводиться в Налаштування ⚙ → «Ліцензія».",
+    thanks: "✅ Дякую за покупку! Твій ключ <b>KairoBoost {tier}</b>:\n\n<code>{key}</code>\n\nСкопіюй його (натисни на ключ) і встав у програмі: Налаштування ⚙ → «Ліцензія» → «Активувати».",
+    gift: "🎁 Тобі подарували ключ <b>KairoBoost {tier}</b>:\n\n<code>{key}</code>",
+    noPurchases: "У тебе ще немає покупок.", yourKeys: "🔑 Твої ключі:",
+    supportHint: "Напиши питання після команди, наприклад:\n<code>/paysupport не активується ключ</code>",
+    supportSent: "Дякую! Повідомлення передано, відповідь прийде сюди в бот або в особисті.",
+    chooseLicense: "Обери ліцензію:", chooseLang: "Обери мову:", langSet: "Мову змінено ✅",
+    payFailed: "Оплату отримано, але ключ не вдалося створити автоматично. Уже передав адміністратору — він надішле ключ вручну.",
+    refunded: "Зірки повернено. Шкода, що не підійшло 🙏",
+    cmdStart: "Головне меню", cmdBuy: "Купити ліцензію", cmdKeys: "Мої ключі", cmdTerms: "Умови покупки",
+    cmdSupport: "Підтримка", cmdLang: "Мова",
+    shortDesc: "KairoBoost — оптимізатор Windows для ігор. Ключ одразу після оплати ⭐",
+    desc: "Менша затримка вводу, стабільніший FPS і пріоритет для гри. Оплата зірками Telegram, ключ і програма — одразу в чат.",
+  },
+  en: {
+    about: `<b>KairoBoost</b> — a Windows optimizer for games 🎮
 
-function mainKeyboard(env, tier) {
+Honest results: lower input lag, steadier FPS and priority for your game — no "magic -50 ping".
+
+<b>Standard</b>
+• One-click BOOST: Timer Resolution, game priority, game mode
+• Pick your game: Fortnite, CS2, VALORANT, LoL, Apex, CoD, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals or any other
+• 25+ Windows tweaks, each undone with one click
+• Themes, start with Windows, tray
+
+<b>Pro</b> — everything in Standard, plus
+• Advisor: analyzes your PC and explains what to enable
+• RAM cleaner (automatic on game start)
+• Fastest DNS picker, network test
+• Fortnite settings (FPS, graphics) and region ping
+
+7-day free Pro trial after installing.
+Windows 10/11 · never touches game files or memory.
+App language: Ukrainian for now — English and German are coming in an update.`,
+    terms: `<b>Terms of purchase</b>
+
+• You buy a KairoBoost license for personal use. One key per user.
+• The app only changes Windows settings; every change can be undone with "Revert all".
+• Results depend on your PC and network; no specific FPS or ping gain is guaranteed.
+• Refunds: within 14 days if the app doesn't work on your PC — write to /paysupport.
+• KairoBoost is not affiliated with Epic Games, Valve, Riot Games or other game publishers.`,
+    footer: "Terms: /terms · Support: /paysupport · Language: /language",
+    btnStd: "🛒 Standard — {p} ⭐", btnPro: "💎 Pro — {p} ⭐", btnUp: "💎 Upgrade to Pro — {p} ⭐",
+    btnAbout: "ℹ️ Features", btnKeys: "🔑 My keys", btnDownload: "📥 Download the app", btnSupport: "💬 Support",
+    btnLang: "🌐 Language",
+    titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Upgrade to KairoBoost Pro",
+    descStd: "Standard license: BOOST, game picker, all Windows tweaks.",
+    descPro: "Pro license: everything in Standard + advisor, RAM cleaner, DNS, network test, Fortnite settings.",
+    alreadyPro: "You already have Pro 💎", upOnlyStd: "The Pro upgrade is for Standard owners.",
+    alreadyHave: "You already own this license — /mykeys",
+    priceChanged: "The price has changed — open /start and try again.",
+    noFile: "The app will be available here very soon — please try a bit later 🙏",
+    fileCaption: "Run KairoBoostPro.exe and allow administrator rights. If Windows shows \"Windows protected your PC\", click \"More info\" → \"Run anyway\".\nEnter your key in Settings ⚙ → \"License\".",
+    thanks: "✅ Thanks for your purchase! Your <b>KairoBoost {tier}</b> key:\n\n<code>{key}</code>\n\nTap the key to copy it, then paste it in the app: Settings ⚙ → \"License\" → \"Activate\".",
+    gift: "🎁 You've been gifted a <b>KairoBoost {tier}</b> key:\n\n<code>{key}</code>",
+    noPurchases: "You don't have any purchases yet.", yourKeys: "🔑 Your keys:",
+    supportHint: "Write your question after the command, for example:\n<code>/paysupport my key doesn't activate</code>",
+    supportSent: "Thanks! Your message has been sent — the reply will come here or in private messages.",
+    chooseLicense: "Choose a license:", chooseLang: "Choose a language:", langSet: "Language changed ✅",
+    payFailed: "Payment received, but the key couldn't be created automatically. The admin has been notified and will send it manually.",
+    refunded: "Your Stars have been refunded. Sorry it didn't work out 🙏",
+    cmdStart: "Main menu", cmdBuy: "Buy a license", cmdKeys: "My keys", cmdTerms: "Terms of purchase",
+    cmdSupport: "Support", cmdLang: "Language",
+    shortDesc: "KairoBoost — a Windows optimizer for games. Your key right after payment ⭐",
+    desc: "Lower input lag, steadier FPS and priority for your game. Pay with Telegram Stars — the key and the app arrive in the chat instantly.",
+  },
+  de: {
+    about: `<b>KairoBoost</b> — ein Windows-Optimierer für Spiele 🎮
+
+Ehrlich: weniger Input-Lag, stabilere FPS und Priorität für dein Spiel — ohne „magische -50 Ping“.
+
+<b>Standard</b>
+• BOOST mit einem Klick: Timer Resolution, Spielpriorität, Spielmodus
+• Spielauswahl: Fortnite, CS2, VALORANT, LoL, Apex, CoD, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals oder ein beliebiges eigenes
+• 25+ Windows-Tweaks, jeder mit einem Klick rückgängig zu machen
+• Designs, Autostart, Infobereich
+
+<b>Pro</b> — alles aus Standard, dazu
+• Berater: analysiert deinen PC und erklärt, was du aktivieren solltest
+• RAM-Bereinigung (automatisch beim Spielstart)
+• Schnellsten DNS wählen, Netzwerktest
+• Fortnite-Einstellungen (FPS, Grafik) und Region-Ping
+
+7 Tage Pro kostenlos testen nach der Installation.
+Windows 10/11 · verändert keine Spieldateien und keinen Spielspeicher.
+Sprache der App: vorerst Ukrainisch — Englisch und Deutsch kommen mit einem Update.`,
+    terms: `<b>Kaufbedingungen</b>
+
+• Du kaufst eine KairoBoost-Lizenz zur persönlichen Nutzung. Ein Schlüssel pro Nutzer.
+• Die App ändert nur Windows-Einstellungen; jede Änderung lässt sich mit „Alles zurücksetzen“ rückgängig machen.
+• Das Ergebnis hängt von deinem PC und Netzwerk ab; ein bestimmter FPS- oder Ping-Gewinn wird nicht garantiert.
+• Rückerstattung: innerhalb von 14 Tagen, wenn die App auf deinem PC nicht funktioniert — schreib an /paysupport.
+• KairoBoost ist nicht mit Epic Games, Valve, Riot Games oder anderen Spielepublishern verbunden.`,
+    footer: "Bedingungen: /terms · Support: /paysupport · Sprache: /language",
+    btnStd: "🛒 Standard — {p} ⭐", btnPro: "💎 Pro — {p} ⭐", btnUp: "💎 Upgrade auf Pro — {p} ⭐",
+    btnAbout: "ℹ️ Funktionen", btnKeys: "🔑 Meine Schlüssel", btnDownload: "📥 App herunterladen", btnSupport: "💬 Support",
+    btnLang: "🌐 Sprache",
+    titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Upgrade auf KairoBoost Pro",
+    descStd: "Standard-Lizenz: BOOST, Spielauswahl, alle Windows-Tweaks.",
+    descPro: "Pro-Lizenz: alles aus Standard + Berater, RAM-Bereinigung, DNS, Netzwerktest, Fortnite-Einstellungen.",
+    alreadyPro: "Du hast bereits Pro 💎", upOnlyStd: "Das Pro-Upgrade ist für Standard-Besitzer.",
+    alreadyHave: "Du besitzt diese Lizenz bereits — /mykeys",
+    priceChanged: "Der Preis hat sich geändert — öffne /start und versuche es erneut.",
+    noFile: "Die App ist hier in Kürze verfügbar — bitte versuche es etwas später 🙏",
+    fileCaption: "Starte KairoBoostPro.exe und erlaube Administratorrechte. Wenn Windows „Der Computer wurde durch Windows geschützt“ anzeigt: „Weitere Informationen“ → „Trotzdem ausführen“.\nDen Schlüssel gibst du unter Einstellungen ⚙ → „Lizenz“ ein.",
+    thanks: "✅ Danke für deinen Kauf! Dein <b>KairoBoost {tier}</b>-Schlüssel:\n\n<code>{key}</code>\n\nTippe auf den Schlüssel, um ihn zu kopieren, und füge ihn in der App ein: Einstellungen ⚙ → „Lizenz“ → „Aktivieren“.",
+    gift: "🎁 Dir wurde ein <b>KairoBoost {tier}</b>-Schlüssel geschenkt:\n\n<code>{key}</code>",
+    noPurchases: "Du hast noch keine Käufe.", yourKeys: "🔑 Deine Schlüssel:",
+    supportHint: "Schreib deine Frage nach dem Befehl, zum Beispiel:\n<code>/paysupport Schlüssel lässt sich nicht aktivieren</code>",
+    supportSent: "Danke! Deine Nachricht wurde weitergeleitet — die Antwort kommt hier oder per Privatnachricht.",
+    chooseLicense: "Wähle eine Lizenz:", chooseLang: "Wähle eine Sprache:", langSet: "Sprache geändert ✅",
+    payFailed: "Zahlung erhalten, aber der Schlüssel konnte nicht automatisch erstellt werden. Der Admin wurde informiert und schickt ihn manuell.",
+    refunded: "Deine Stars wurden erstattet. Schade, dass es nicht gepasst hat 🙏",
+    cmdStart: "Hauptmenü", cmdBuy: "Lizenz kaufen", cmdKeys: "Meine Schlüssel", cmdTerms: "Kaufbedingungen",
+    cmdSupport: "Support", cmdLang: "Sprache",
+    shortDesc: "KairoBoost — Windows-Optimierer für Spiele. Schlüssel sofort nach der Zahlung ⭐",
+    desc: "Weniger Input-Lag, stabilere FPS und Priorität für dein Spiel. Bezahlung mit Telegram Stars — Schlüssel und App kommen sofort in den Chat.",
+  },
+};
+
+function tr(lang, key, vars = {}) {
+  let s = (T[lang] && T[lang][key]) || T.en[key] || key;
+  for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
+  return s;
+}
+
+// Мова користувача: вибрана вручну (/language) або з налаштувань Telegram
+async function userLang(env, from) {
+  const saved = await env.DB.get(`lang:${from.id}`);
+  if (saved && T[saved]) return saved;
+  const code = (from.language_code || "").slice(0, 2);
+  if (code === "uk" || code === "ru" || code === "be") return "uk";
+  if (code === "de") return "de";
+  return "en";
+}
+
+async function hasFile(env) {
+  return !!(await env.DB.get("file"));
+}
+
+async function mainKeyboard(env, tier, lang) {
   const p = prices(env);
   const rows = [];
-  if (tier < TIER.std) rows.push([{ text: `🛒 Standard — ${p.std} ⭐`, callback_data: "buy:std" }]);
-  if (tier < TIER.pro && tier >= TIER.std) rows.push([{ text: `💎 Оновити до Pro — ${p.up} ⭐`, callback_data: "buy:up" }]);
-  if (tier < TIER.std) rows.push([{ text: `💎 Pro — ${p.pro} ⭐`, callback_data: "buy:pro" }]);
-  rows.push([{ text: "ℹ️ Що вміє", callback_data: "about" }, { text: "🔑 Мої ключі", callback_data: "mykeys" }]);
-  rows.push([{ text: "📥 Завантажити програму", callback_data: "download" }, { text: "💬 Підтримка", callback_data: "support" }]);
+  if (tier < TIER.std) rows.push([{ text: tr(lang, "btnStd", { p: p.std }), callback_data: "buy:std" }]);
+  if (tier >= TIER.std && tier < TIER.pro) rows.push([{ text: tr(lang, "btnUp", { p: p.up }), callback_data: "buy:up" }]);
+  if (tier < TIER.std) rows.push([{ text: tr(lang, "btnPro", { p: p.pro }), callback_data: "buy:pro" }]);
+  rows.push([{ text: tr(lang, "btnAbout"), callback_data: "about" }, { text: tr(lang, "btnKeys"), callback_data: "mykeys" }]);
+  const row = [];
+  if (await hasFile(env)) row.push({ text: tr(lang, "btnDownload"), callback_data: "download" });
+  row.push({ text: tr(lang, "btnSupport"), callback_data: "support" });
+  rows.push(row);
+  rows.push([{ text: tr(lang, "btnLang"), callback_data: "lang" }]);
   return { inline_keyboard: rows };
+}
+
+function langKeyboard() {
+  return { inline_keyboard: [Object.entries(LANGS).map(([code, name]) => ({ text: name, callback_data: `setlang:${code}` }))] };
 }
 
 // ---------------------------------------------------------------------------
 // Дії
 // ---------------------------------------------------------------------------
 
-async function sendInvoice(env, chatId, uid, kind) {
+async function sendInvoice(env, chatId, uid, kind, lang) {
   const p = prices(env);
   const tier = await bestTier(env, uid);
-  if (kind === "up" && tier !== TIER.std)
-    return send(env, chatId, tier >= TIER.pro ? "У тебе вже є Pro 💎" : "Оновлення до Pro — для власників Standard.");
-  if (kind !== "up" && tier >= TIER[kind]) return send(env, chatId, "У тебе вже є ця ліцензія — /mykeys");
-  const title = kind === "std" ? "KairoBoost Standard" : kind === "pro" ? "KairoBoost Pro" : "Оновлення до KairoBoost Pro";
-  const desc =
-    kind === "std"
-      ? "Ліцензія Standard: БУСТ, вибір гри, усі твіки Windows."
-      : "Ліцензія Pro: усе зі Standard + порадник, очистка ОЗУ, DNS, тест мережі, налаштування Fortnite.";
+  if (kind === "up" && tier !== TIER.std) return send(env, chatId, tr(lang, tier >= TIER.pro ? "alreadyPro" : "upOnlyStd"));
+  if (kind !== "up" && tier >= TIER[kind]) return send(env, chatId, tr(lang, "alreadyHave"));
+  const title = tr(lang, kind === "std" ? "titleStd" : kind === "pro" ? "titlePro" : "titleUp");
   return tg(env, "sendInvoice", {
     chat_id: chatId,
     title,
-    description: desc,
+    description: tr(lang, kind === "std" ? "descStd" : "descPro"),
     payload: kind,
     currency: "XTR",
     prices: [{ label: title, amount: p[kind] }],
   });
 }
 
-async function sendProgram(env, chatId) {
+async function sendProgram(env, chatId, lang) {
   const f = await getJson(env, "file", null);
-  if (!f) return send(env, chatId, "Файл програми ще не завантажено — напиши в /paysupport.");
-  return tg(env, "sendDocument", {
-    chat_id: chatId,
-    document: f.file_id,
-    caption:
-      "Запусти KairoBoostPro.exe і дозволь права адміністратора. Якщо Windows покаже «Windows захистила ваш ПК» — " +
-      "«Докладніше» → «Однаково запустити».\nКлюч вводиться в Налаштування ⚙ → «Ліцензія».",
+  if (!f) return send(env, chatId, tr(lang, "noFile"));
+  return tg(env, "sendDocument", { chat_id: chatId, document: f.file_id, caption: tr(lang, "fileCaption") });
+}
+
+async function deliver(env, chatId, uid, tier, kind, stars, charge, lang) {
+  const { key, serial } = await makeLicenseKey(env, tier);
+  await addPurchase(env, uid, { tier, kind, key, serial, stars, charge, date: new Date().toISOString() });
+  await send(env, chatId, tr(lang, "thanks", { tier: TIER_NAME[tier], key }));
+  await sendProgram(env, chatId, lang);
+  if (env.ADMIN_ID && String(uid) !== String(env.ADMIN_ID))
+    await send(env, env.ADMIN_ID, `💰 Продаж: ${TIER_NAME[tier]} (${kind}), ${stars} ⭐, користувач ${uid}, мова ${lang}`);
+}
+
+async function myKeys(env, chatId, uid, lang) {
+  const list = (await userPurchases(env, uid)).filter((p) => !p.refunded);
+  if (!list.length) return send(env, chatId, tr(lang, "noPurchases"), { reply_markup: await mainKeyboard(env, 0, lang) });
+  const lines = list.map((p) => `<b>${TIER_NAME[p.tier]}</b> (${p.date.slice(0, 10)}):\n<code>${p.key}</code>`);
+  return send(env, chatId, tr(lang, "yourKeys") + "\n\n" + lines.join("\n\n"));
+}
+
+async function mainMenu(env, chatId, uid, lang) {
+  return send(env, chatId, tr(lang, "about") + "\n\n" + tr(lang, "footer"), {
+    reply_markup: await mainKeyboard(env, await bestTier(env, uid), lang),
   });
 }
 
-async function deliver(env, chatId, uid, tier, kind, stars, charge) {
-  const { key, serial } = await makeLicenseKey(env, tier);
-  await addPurchase(env, uid, { tier, kind, key, serial, stars, charge, date: new Date().toISOString() });
-  await send(
-    env,
-    chatId,
-    `✅ Дякую за покупку! Твій ключ <b>KairoBoost ${TIER_NAME[tier]}</b>:\n\n<code>${key}</code>\n\n` +
-      "Скопіюй його (натисни на ключ) і встав у програмі: Налаштування ⚙ → «Ліцензія» → «Активувати».",
-  );
-  await sendProgram(env, chatId);
-  if (env.ADMIN_ID && String(uid) !== String(env.ADMIN_ID))
-    await send(env, env.ADMIN_ID, `💰 Продаж: ${TIER_NAME[tier]} (${kind}), ${stars} ⭐, користувач ${uid}`);
-}
-
-async function myKeys(env, chatId, uid) {
-  const list = (await userPurchases(env, uid)).filter((p) => !p.refunded);
-  if (!list.length) return send(env, chatId, "У тебе ще немає покупок.", { reply_markup: mainKeyboard(env, 0) });
-  const lines = list.map((p) => `<b>${TIER_NAME[p.tier]}</b> (${p.date.slice(0, 10)}):\n<code>${p.key}</code>`);
-  return send(env, chatId, "🔑 Твої ключі:\n\n" + lines.join("\n\n"));
-}
-
 // ---------------------------------------------------------------------------
-// Команди адміністратора
+// Команди адміністратора (українською)
 // ---------------------------------------------------------------------------
 
 async function adminCommand(env, msg, text) {
@@ -227,14 +378,15 @@ async function adminCommand(env, msg, text) {
       env,
       chatId,
       `📊 Standard: ${st.std || 0}\nPro: ${st.pro || 0}\nОновлень: ${st.up || 0}\nПодарунків: ${st.gift || 0}\n` +
-        `Повернень: ${st.refunds || 0}\nЗірок: ${st.stars || 0} ⭐`,
+        `Повернень: ${st.refunds || 0}\nЗірок: ${st.stars || 0} ⭐\nФайл програми: ${(await hasFile(env)) ? "є ✅" : "немає — надішли exe з підписом /setfile"}`,
     );
   }
   if (cmd === "/give" && a1 && TIER[a2]) {
     const { key } = await makeLicenseKey(env, TIER[a2]);
     await addPurchase(env, a1, { tier: TIER[a2], kind: "gift", key, stars: 0, date: new Date().toISOString() });
-    await send(env, a1, `🎁 Тобі подарували ключ <b>KairoBoost ${TIER_NAME[TIER[a2]]}</b>:\n\n<code>${key}</code>`);
-    await sendProgram(env, a1);
+    const lang = (await env.DB.get(`lang:${a1}`)) || "uk";
+    await send(env, a1, tr(lang, "gift", { tier: TIER_NAME[TIER[a2]], key }));
+    await sendProgram(env, a1, lang);
     return send(env, chatId, `Видано ${TIER_NAME[TIER[a2]]} користувачу ${a1}:\n<code>${key}</code>`);
   }
   if (cmd === "/refund" && a1) {
@@ -248,7 +400,8 @@ async function adminCommand(env, msg, text) {
     const st = await getJson(env, "stats", {});
     st.refunds = (st.refunds || 0) + 1;
     await putJson(env, "stats", st);
-    await send(env, rec.uid, "Зірки повернено. Шкода, що не підійшло 🙏");
+    const lang = (await env.DB.get(`lang:${rec.uid}`)) || "uk";
+    await send(env, rec.uid, tr(lang, "refunded"));
     return send(env, chatId, "Повернення виконано.");
   }
   if (cmd === "/admin")
@@ -269,15 +422,16 @@ export async function handleUpdate(env, u) {
   // Перевірка перед оплатою: ціна і товар ще актуальні
   if (u.pre_checkout_query) {
     const q = u.pre_checkout_query;
+    const lang = await userLang(env, q.from);
     const p = prices(env);
     const kind = q.invoice_payload;
     let ok = kind in p && q.currency === "XTR" && q.total_amount === p[kind];
-    let error = "Ціна змінилась — відкрий меню /start і спробуй ще раз.";
+    let error = tr(lang, "priceChanged");
     if (ok) {
       const tier = await bestTier(env, q.from.id);
       if (kind === "up" && tier !== TIER.std) ok = false;
       if (kind !== "up" && tier >= TIER[kind]) ok = false;
-      if (!ok) error = "У тебе вже є ця ліцензія — /mykeys";
+      if (!ok) error = tr(lang, "alreadyHave");
     }
     return tg(env, "answerPreCheckoutQuery", ok ? { pre_checkout_query_id: q.id, ok: true }
                                                 : { pre_checkout_query_id: q.id, ok: false, error_message: error });
@@ -287,11 +441,19 @@ export async function handleUpdate(env, u) {
     const c = u.callback_query;
     const chatId = c.message.chat.id;
     await tg(env, "answerCallbackQuery", { callback_query_id: c.id });
-    if (c.data.startsWith("buy:")) return sendInvoice(env, chatId, c.from.id, c.data.slice(4));
-    if (c.data === "about") return send(env, chatId, ABOUT, { reply_markup: mainKeyboard(env, await bestTier(env, c.from.id)) });
-    if (c.data === "mykeys") return myKeys(env, chatId, c.from.id);
-    if (c.data === "download") return sendProgram(env, chatId);
-    if (c.data === "support") return send(env, chatId, "Напиши питання одним повідомленням з командою /paysupport — відповім особисто.");
+    if (c.data.startsWith("setlang:")) {
+      const code = c.data.slice(8);
+      if (T[code]) await env.DB.put(`lang:${c.from.id}`, code);
+      await send(env, chatId, tr(code, "langSet"));
+      return mainMenu(env, chatId, c.from.id, T[code] ? code : await userLang(env, c.from));
+    }
+    const lang = await userLang(env, c.from);
+    if (c.data.startsWith("buy:")) return sendInvoice(env, chatId, c.from.id, c.data.slice(4), lang);
+    if (c.data === "about") return mainMenu(env, chatId, c.from.id, lang);
+    if (c.data === "mykeys") return myKeys(env, chatId, c.from.id, lang);
+    if (c.data === "download") return sendProgram(env, chatId, lang);
+    if (c.data === "support") return send(env, chatId, tr(lang, "supportHint"));
+    if (c.data === "lang") return send(env, chatId, tr(lang, "chooseLang"), { reply_markup: langKeyboard() });
     return null;
   }
 
@@ -299,6 +461,7 @@ export async function handleUpdate(env, u) {
   if (!msg) return null;
   const chatId = msg.chat.id;
   const uid = msg.from.id;
+  const lang = await userLang(env, msg.from);
   const isAdmin = env.ADMIN_ID && String(uid) === String(env.ADMIN_ID);
 
   // Успішна оплата — видаємо ключ (повторне повідомлення про той самий платіж ігноруємо)
@@ -309,9 +472,9 @@ export async function handleUpdate(env, u) {
     const kind = sp.invoice_payload;
     const tier = kind === "std" ? TIER.std : TIER.pro;
     try {
-      return await deliver(env, chatId, uid, tier, kind, sp.total_amount, charge);
+      return await deliver(env, chatId, uid, tier, kind, sp.total_amount, charge, lang);
     } catch (e) {
-      await send(env, chatId, "Оплату отримано, але ключ не вдалося створити автоматично. Уже передав адміністратору — він надішле ключ вручну.");
+      await send(env, chatId, tr(lang, "payFailed"));
       if (env.ADMIN_ID)
         await send(env, env.ADMIN_ID, `⚠️ Помилка видачі ключа: користувач ${uid}, ${kind}, платіж ${charge}: ${e}`);
       return null;
@@ -319,10 +482,12 @@ export async function handleUpdate(env, u) {
   }
 
   // Адміністратор надсилає exe з підписом /setfile
-  if (isAdmin && msg.document && (msg.caption || "").startsWith("/setfile")) {
+  if (isAdmin && msg.document && (msg.caption || "").trim().startsWith("/setfile")) {
     await putJson(env, "file", { file_id: msg.document.file_id, name: msg.document.file_name, date: new Date().toISOString() });
     return send(env, chatId, `✅ Файл «${msg.document.file_name}» тепер видається покупцям.`);
   }
+  if (isAdmin && msg.document)
+    return send(env, chatId, "Щоб бот видавав цей файл покупцям, надішли його ще раз із підписом /setfile.");
 
   const text = (msg.text || "").trim();
   if (isAdmin && text.startsWith("/")) {
@@ -332,26 +497,54 @@ export async function handleUpdate(env, u) {
 
   if (text.startsWith("/paysupport")) {
     const question = text.replace("/paysupport", "").trim();
-    if (!question) return send(env, chatId, "Напиши питання після команди, наприклад:\n<code>/paysupport не активується ключ</code>");
+    if (!question) return send(env, chatId, tr(lang, "supportHint"));
     if (env.ADMIN_ID) {
       const name = [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ");
-      await send(env, env.ADMIN_ID, `💬 Підтримка від ${name} (@${msg.from.username || "—"}, ID ${uid}):\n${question}`);
+      await send(env, env.ADMIN_ID, `💬 Підтримка від ${name} (@${msg.from.username || "—"}, ID ${uid}, мова ${lang}):\n${question}`);
     }
-    return send(env, chatId, "Дякую! Повідомлення передано, відповідь прийде сюди в бот або в особисті.");
+    return send(env, chatId, tr(lang, "supportSent"));
   }
-  if (text.startsWith("/terms")) return send(env, chatId, TERMS);
-  if (text.startsWith("/mykeys")) return myKeys(env, chatId, uid);
-  if (text.startsWith("/buy")) return send(env, chatId, "Обери ліцензію:", { reply_markup: mainKeyboard(env, await bestTier(env, uid)) });
+  if (text.startsWith("/language") || text.startsWith("/lang")) return send(env, chatId, tr(lang, "chooseLang"), { reply_markup: langKeyboard() });
+  if (text.startsWith("/terms")) return send(env, chatId, tr(lang, "terms"));
+  if (text.startsWith("/mykeys")) return myKeys(env, chatId, uid, lang);
+  if (text.startsWith("/buy"))
+    return send(env, chatId, tr(lang, "chooseLicense"), { reply_markup: await mainKeyboard(env, await bestTier(env, uid), lang) });
 
   // /start і все інше — головне меню
-  return send(env, chatId, ABOUT + "\n\nУмови: /terms · Підтримка: /paysupport", {
-    reply_markup: mainKeyboard(env, await bestTier(env, uid)),
-  });
+  return mainMenu(env, chatId, uid, lang);
 }
 
 // ---------------------------------------------------------------------------
 // Точка входу Worker
 // ---------------------------------------------------------------------------
+
+async function setupBot(env, origin) {
+  const hook = await tg(env, "setWebhook", {
+    url: `${origin}/webhook`,
+    secret_token: (env.WEBHOOK_SECRET || "").trim(),
+    allowed_updates: ["message", "callback_query", "pre_checkout_query"],
+    drop_pending_updates: true,
+  });
+  // Команди й опис бота — для кожної мови окремо (без мови — англійська)
+  for (const lang of ["", "uk", "en", "de"]) {
+    const l = lang || "en";
+    const extra = lang ? { language_code: lang } : {};
+    await tg(env, "setMyCommands", {
+      commands: [
+        { command: "start", description: tr(l, "cmdStart") },
+        { command: "buy", description: tr(l, "cmdBuy") },
+        { command: "mykeys", description: tr(l, "cmdKeys") },
+        { command: "terms", description: tr(l, "cmdTerms") },
+        { command: "paysupport", description: tr(l, "cmdSupport") },
+        { command: "language", description: tr(l, "cmdLang") },
+      ],
+      ...extra,
+    });
+    await tg(env, "setMyShortDescription", { short_description: tr(l, "shortDesc"), ...extra });
+    await tg(env, "setMyDescription", { description: tr(l, "desc"), ...extra });
+  }
+  return hook;
+}
 
 export default {
   async fetch(request, env) {
@@ -360,25 +553,7 @@ export default {
     // Одноразове налаштування: https://<worker>.workers.dev/setup?key=WEBHOOK_SECRET
     if (url.pathname === "/setup") {
       if (url.searchParams.get("key") !== (env.WEBHOOK_SECRET || "").trim()) return new Response("Forbidden", { status: 403 });
-      const hook = await tg(env, "setWebhook", {
-        url: `${url.origin}/webhook`,
-        secret_token: (env.WEBHOOK_SECRET || "").trim(),
-        allowed_updates: ["message", "callback_query", "pre_checkout_query"],
-        drop_pending_updates: true,
-      });
-      await tg(env, "setMyCommands", {
-        commands: [
-          { command: "start", description: "Головне меню" },
-          { command: "buy", description: "Купити ліцензію" },
-          { command: "mykeys", description: "Мої ключі" },
-          { command: "terms", description: "Умови покупки" },
-          { command: "paysupport", description: "Підтримка" },
-        ],
-      });
-      await tg(env, "setMyShortDescription", { short_description: "KairoBoost — оптимізатор Windows для ігор. Ключ одразу після оплати ⭐" });
-      await tg(env, "setMyDescription", {
-        description: "Менша затримка вводу, стабільніший FPS і пріоритет для гри. Оплата зірками Telegram, ключ і програма — одразу в чат.",
-      });
+      const hook = await setupBot(env, url.origin);
       return new Response(hook.ok ? "Готово: бот підключено ✅" : "Помилка: " + JSON.stringify(hook), {
         headers: { "content-type": "text/plain; charset=utf-8" },
       });
