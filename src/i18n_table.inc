@@ -640,3 +640,4 @@
 {"[OK] DNS для «%s» повернуто як було", "[OK] DNS for “%s” restored", "[OK] DNS für „%s“ wiederhergestellt", "[OK] DNS для «%s» возвращён как было"},
 {"[OK] Автоматичний DNS для «%s»", "[OK] Automatic DNS for “%s”", "[OK] Automatischer DNS für „%s“", "[OK] Автоматический DNS для «%s»"},
 {"Ключ недійсний. Перевір, чи скопійовано його повністю.", "The key is invalid. Check that you copied it completely.", "Der Schlüssel ist ungültig. Prüfe, ob du ihn vollständig kopiert hast.", "Ключ недействителен. Проверь, скопирован ли он полностью."},
+{"Очистити лог", "Clear log", "Log leeren", "Очистить лог"},

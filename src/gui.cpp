@@ -2829,8 +2829,9 @@ static void DrawUi(App& a) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(16), S(10)));
     ImGui::BeginChild("log", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::TextColored(kMuted, TR("ЖУРНАЛ"));
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - S(80));
-    if (ImGui::SmallButton(TR("Очистити"))) {
+    const char* clearLbl = TR("Очистити лог");
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(clearLbl).x - ImGui::GetStyle().FramePadding.x * 2);
+    if (ImGui::SmallButton(clearLbl)) {
         std::lock_guard<std::mutex> l(a.logMutex);
         a.log.clear();
     }
