@@ -86,6 +86,17 @@ function prices(env) {
   return { std, pro, up: Math.max(1, pro - std) };
 }
 
+// Ціни для конкретного користувача: запрошений другом без покупок отримує знижку
+const REF_DISCOUNT = 0.2;
+const REF_GOAL = 3; // скільки друзів мають купити для нагороди
+
+async function userPrices(env, uid) {
+  const p = prices(env);
+  if (!(await env.DB.get(`ref:${uid}`)) || (await userPurchases(env, uid)).length) return { ...p, ref: false };
+  const d = (x) => Math.max(1, Math.round(x * (1 - REF_DISCOUNT)));
+  return { std: d(p.std), pro: d(p.pro), up: p.up, ref: true, base: p };
+}
+
 // ---------------------------------------------------------------------------
 // Сховище (KV)
 // ---------------------------------------------------------------------------
@@ -125,15 +136,82 @@ async function addPurchase(env, uid, rec) {
   }
 }
 
-// Перший /start з міткою джерела: запам'ятовуємо, звідки прийшла людина
+// Перший /start з міткою джерела: запам'ятовуємо, звідки прийшла людина.
+// Мітка ref_<ID> — запрошення від друга (знижка на першу покупку). Повертає true, якщо щойно запрошено.
 async function trackSource(env, uid, text) {
   const m = text.match(/^\/start\s+([A-Za-z0-9_-]{1,32})$/);
-  if (!m || (await env.DB.get(`src:${uid}`))) return;
+  if (!m) return false;
+  let invited = false;
+  const ref = m[1].match(/^ref_(\d{1,15})$/);
+  if (ref && ref[1] !== String(uid) && !(await env.DB.get(`ref:${uid}`)) && !(await userPurchases(env, uid)).length) {
+    await env.DB.put(`ref:${uid}`, ref[1]);
+    invited = true;
+  }
+  const tag = ref ? "ref" : m[1];
+  if (await env.DB.get(`src:${uid}`)) return invited;
+  m[1] = tag;
   await env.DB.put(`src:${uid}`, m[1]);
   const ss = await getJson(env, "sources", {});
   const e = (ss[m[1]] = ss[m[1]] || { users: 0, sales: 0, stars: 0 });
   e.users += 1;
   await putJson(env, "sources", ss);
+  return invited;
+}
+
+// ---------------------------------------------------------------------------
+// Реферальна програма: друг купив -> лічильник; кожні REF_GOAL друзів -> Pro або +1 ПК
+// ---------------------------------------------------------------------------
+
+async function refInfo(env, uid) {
+  const r = await getJson(env, `refs:${uid}`, { friends: [], rewards: 0 });
+  const n = r.friends.length;
+  return { n, left: REF_GOAL - (n % REF_GOAL), rewards: r.rewards };
+}
+
+async function botUsername(env) {
+  let name = await env.DB.get("botname");
+  if (!name) {
+    const me = await tg(env, "getMe", {});
+    name = me.ok ? me.result.username : "";
+    if (name) await env.DB.put("botname", name);
+  }
+  return name;
+}
+
+async function inviteLink(env, uid) {
+  const name = await botUsername(env);
+  return name ? `https://t.me/${name}?start=ref_${uid}` : "";
+}
+
+const shareUrl = (link, text) => `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+
+async function onFriendPurchase(env, friendUid) {
+  const refUid = await env.DB.get(`ref:${friendUid}`);
+  if (!refUid) return;
+  const rec = await getJson(env, `refs:${refUid}`, { friends: [], rewards: 0 });
+  if (rec.friends.includes(friendUid)) return;
+  rec.friends.push(friendUid);
+  const reward = rec.friends.length % REF_GOAL === 0;
+  if (reward) rec.rewards += 1;
+  await putJson(env, `refs:${refUid}`, rec);
+  const lang = (await env.DB.get(`lang:${refUid}`)) || "uk";
+  const n = rec.friends.length;
+  if (!reward) return send(env, refUid, tr(lang, "refFriendBought", { n, left: REF_GOAL - (n % REF_GOAL) }));
+  const tier = await bestTier(env, refUid);
+  const proKey = (await userPurchases(env, refUid)).find((p) => !p.refunded && p.tier === TIER.pro);
+  if (tier < TIER.pro || !proKey) {
+    const { key, serial } = await makeLicenseKey(env, TIER.pro);
+    await addPurchase(env, refUid, { tier: TIER.pro, kind: "ref", key, serial, stars: 0, date: new Date().toISOString() });
+    await send(env, refUid, tr(lang, "refRewardPro", { key }));
+  } else {
+    const lk = await parseLicenseKey(env, proKey.key);
+    const id = `act:${lk.serial}`;
+    const act = await getJson(env, id, { tier: TIER.pro, pcs: [], revoked: false });
+    act.bonus = (act.bonus || 0) + 1;
+    await putJson(env, id, act);
+    await send(env, refUid, tr(lang, "refRewardPc", { n: lk.serial }));
+  }
+  if (env.ADMIN_ID) await send(env, env.ADMIN_ID, `🎁 Нагорода за друзів: користувач ${refUid} (${n} друзів купили)`);
 }
 
 // ---------------------------------------------------------------------------
@@ -195,7 +273,7 @@ async function licenseApi(env, body) {
     return { ok: true };
   }
   if (rec.revoked) return { ok: false, code: "revoked" };
-  const limit = PC_LIMIT[lk.tier];
+  const limit = PC_LIMIT[lk.tier] + (rec.bonus || 0);
   const now = new Date().toISOString();
   const pc = rec.pcs.find((p) => p.h === hwid);
   if (pc) pc.seen = now;
@@ -226,6 +304,8 @@ export const T = {
 ⚡ <b>Менша затримка вводу</b> — гра швидше реагує на мишу й клавіатуру
 📶 <b>Пінг без стрибків</b>
 🎯 <b>БУСТ в один клік</b> — натиснув, і програма все зробить сама, щойно запуститься гра
+🧹 <b>Закриває зайве на час гри</b> — браузер, торенти, синхронізацію
+📊 <b>Тест FPS «до/після»</b> — сам побачиш різницю на своєму ПК
 🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — або будь-яка своя гра
 
 <b>Pro</b> — ще й:
@@ -297,8 +377,21 @@ export const T = {
     appSupport: "💬 Підтримка",
     appPcs: "ПК: {n} з {m}",
     appErr: "Щось пішло не так. Спробуй ще раз.",
-    featStd: "Стабільніший FPS\nМенша затримка вводу\nПінг без стрибків\nБУСТ в один клік\nБудь-яка гра · 1 ПК",
+    featStd: "Стабільніший FPS\nМенша затримка вводу\nПінг без стрибків\nБУСТ в один клік\nЗакриває зайві програми на час гри\nТест FPS «до/після»\nБудь-яка гра · 1 ПК",
     featPro: "Усе зі Standard\nПорадник під твій ПК\nОчистка пам'яті перед грою\nНайшвидший DNS і тест пінгу\nНалаштування Fortnite · 2 ПК",
+    btnInvite: "🎁 Друзям −20%",
+    btnShare: "📤 Поділитися посиланням",
+    inviteScreen: "🎁 <b>Запроси друзів</b>\n\nДруг отримає <b>−20%</b> на першу покупку, а ти — <b>Pro безкоштовно</b> за кожних 3 друзів, які купили. Якщо Pro у тебе вже є — <b>+1 ПК</b> до ключа.\n\nТвоє посилання:\n<code>{link}</code>\n\nКупили за твоїм посиланням: <b>{n}</b> · до нагороди: <b>{left}</b>",
+    inviteShare: "KairoBoost — стабільніший FPS і менша затримка в іграх. За моїм посиланням −20% 🎮",
+    refFriendBought: "🎉 Твій друг купив KairoBoost за твоїм посиланням! Купили: {n}, до нагороди: {left}.",
+    refRewardPro: "🏆 Нагорода за друзів — <b>KairoBoost Pro</b>!\n\nТвій ключ:\n<code>{key}</code>\n\nВведи його в програмі: Налаштування ⚙ → «Ліцензія».",
+    refRewardPc: "🏆 Нагорода за друзів: твій Pro-ключ #{n} тепер працює ще на одному ПК (+1).",
+    refWelcome: "🎁 Тебе запросив друг — на першу покупку діє знижка −20%.",
+    appInvite: "Запроси друзів",
+    appInviteSub: "Другу −20% на першу покупку, тобі — Pro безкоштовно за кожних 3 друзів, які купили (або +1 ПК, якщо Pro вже є).",
+    appInviteBtn: "📤 Поділитися посиланням",
+    appInviteProgress: "Купили: {n} · до нагороди: {left}",
+    appRefDiscount: "−20% від друга",
   },
   en: {
     about: `<b>KairoBoost</b> — squeezes the most out of your PC for gaming 🎮
@@ -307,6 +400,8 @@ export const T = {
 ⚡ <b>Lower input lag</b> — the game reacts faster to your mouse and keyboard
 📶 <b>Ping without spikes</b>
 🎯 <b>One-click BOOST</b> — press it and the app does everything as soon as your game starts
+🧹 <b>Closes what you don't need while you play</b> — browser, torrents, file sync
+📊 <b>FPS test “before/after”</b> — see the difference on your own PC
 🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — or any other game
 
 <b>Pro</b> adds:
@@ -378,8 +473,21 @@ export const T = {
     appSupport: "💬 Support",
     appPcs: "PCs: {n} of {m}",
     appErr: "Something went wrong. Please try again.",
-    featStd: "More stable FPS\nLower input lag\nPing without spikes\nOne-click BOOST\nAny game · 1 PC",
+    featStd: "More stable FPS\nLower input lag\nPing without spikes\nOne-click BOOST\nCloses background apps while you play\nFPS test “before/after”\nAny game · 1 PC",
     featPro: "Everything in Standard\nAn advisor for your PC\nMemory cleanup before playing\nFastest DNS and ping test\nFortnite settings · 2 PCs",
+    btnInvite: "🎁 Friends get −20%",
+    btnShare: "📤 Share link",
+    inviteScreen: "🎁 <b>Invite friends</b>\n\nYour friend gets <b>−20%</b> on their first purchase, and you get <b>Pro for free</b> for every 3 friends who buy. Already have Pro? You get <b>+1 PC</b> on your key.\n\nYour link:\n<code>{link}</code>\n\nBought via your link: <b>{n}</b> · until reward: <b>{left}</b>",
+    inviteShare: "KairoBoost — more stable FPS and lower input lag in games. −20% with my link 🎮",
+    refFriendBought: "🎉 A friend bought KairoBoost with your link! Bought: {n}, until reward: {left}.",
+    refRewardPro: "🏆 Your reward for inviting friends — <b>KairoBoost Pro</b>!\n\nYour key:\n<code>{key}</code>\n\nEnter it in the app: Settings ⚙ → “License”.",
+    refRewardPc: "🏆 Your reward for inviting friends: Pro key #{n} now works on one more PC (+1).",
+    refWelcome: "🎁 A friend invited you — you get −20% on your first purchase.",
+    appInvite: "Invite friends",
+    appInviteSub: "Friends get −20% on their first purchase, you get Pro for free for every 3 friends who buy (or +1 PC if you already have Pro).",
+    appInviteBtn: "📤 Share link",
+    appInviteProgress: "Bought: {n} · until reward: {left}",
+    appRefDiscount: "−20% from a friend",
   },
   de: {
     about: `<b>KairoBoost</b> — holt das Maximum aus deinem PC fürs Gaming 🎮
@@ -388,6 +496,8 @@ export const T = {
 ⚡ <b>Weniger Input-Lag</b> — das Spiel reagiert schneller auf Maus und Tastatur
 📶 <b>Ping ohne Spitzen</b>
 🎯 <b>BOOST mit einem Klick</b> — drücken, und die App erledigt alles, sobald dein Spiel startet
+🧹 <b>Schließt Unnötiges beim Spielen</b> — Browser, Torrents, Datei-Sync
+📊 <b>FPS-Test „vorher/nachher“</b> — sieh den Unterschied auf deinem PC
 🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — oder jedes andere Spiel
 
 <b>Pro</b> zusätzlich:
@@ -459,8 +569,21 @@ export const T = {
     appSupport: "💬 Support",
     appPcs: "PCs: {n} von {m}",
     appErr: "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
-    featStd: "Stabilere FPS\nWeniger Input-Lag\nPing ohne Spitzen\nBOOST mit einem Klick\nJedes Spiel · 1 PC",
+    featStd: "Stabilere FPS\nWeniger Input-Lag\nPing ohne Spitzen\nBOOST mit einem Klick\nSchließt Hintergrund-Apps beim Spielen\nFPS-Test „vorher/nachher“\nJedes Spiel · 1 PC",
     featPro: "Alles aus Standard\nEin Berater für deinen PC\nSpeicherbereinigung vor dem Spielen\nSchnellster DNS und Ping-Test\nFortnite-Einstellungen · 2 PCs",
+    btnInvite: "🎁 Freunde −20%",
+    btnShare: "📤 Link teilen",
+    inviteScreen: "🎁 <b>Freunde einladen</b>\n\nDein Freund bekommt <b>−20%</b> auf den ersten Kauf, und du bekommst <b>Pro gratis</b> für je 3 Freunde, die kaufen. Du hast schon Pro? Dann <b>+1 PC</b> für deinen Schlüssel.\n\nDein Link:\n<code>{link}</code>\n\nÜber deinen Link gekauft: <b>{n}</b> · bis zur Belohnung: <b>{left}</b>",
+    inviteShare: "KairoBoost — stabilere FPS und weniger Input-Lag in Spielen. −20% mit meinem Link 🎮",
+    refFriendBought: "🎉 Ein Freund hat KairoBoost über deinen Link gekauft! Gekauft: {n}, bis zur Belohnung: {left}.",
+    refRewardPro: "🏆 Deine Belohnung fürs Einladen — <b>KairoBoost Pro</b>!\n\nDein Schlüssel:\n<code>{key}</code>\n\nGib ihn in der App ein: Einstellungen ⚙ → „Lizenz“.",
+    refRewardPc: "🏆 Deine Belohnung fürs Einladen: Pro-Schlüssel #{n} funktioniert jetzt auf einem PC mehr (+1).",
+    refWelcome: "🎁 Ein Freund hat dich eingeladen — auf deinen ersten Kauf gibt es −20%.",
+    appInvite: "Freunde einladen",
+    appInviteSub: "Freunde bekommen −20% auf den ersten Kauf, du bekommst Pro gratis für je 3 Freunde, die kaufen (oder +1 PC, wenn du Pro schon hast).",
+    appInviteBtn: "📤 Link teilen",
+    appInviteProgress: "Gekauft: {n} · bis zur Belohnung: {left}",
+    appRefDiscount: "−20% von einem Freund",
   },
   ru: {
     about: `<b>KairoBoost</b> — выжимает из твоего ПК максимум для игр 🎮
@@ -469,6 +592,8 @@ export const T = {
 ⚡ <b>Меньше задержка ввода</b> — игра быстрее реагирует на мышь и клавиатуру
 📶 <b>Пинг без скачков</b>
 🎯 <b>БУСТ в один клик</b> — нажал, и программа всё сделает сама, как только запустится игра
+🧹 <b>Закрывает лишнее на время игры</b> — браузер, торренты, синхронизацию
+📊 <b>Тест FPS «до/после»</b> — сам увидишь разницу на своём ПК
 🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — или любая своя игра
 
 <b>Pro</b> — ещё и:
@@ -555,8 +680,21 @@ export const T = {
     appSupport: "💬 Поддержка",
     appPcs: "ПК: {n} из {m}",
     appErr: "Что-то пошло не так. Попробуй ещё раз.",
-    featStd: "Стабильнее FPS\nМеньше задержка ввода\nПинг без скачков\nБУСТ в один клик\nЛюбая игра · 1 ПК",
+    featStd: "Стабильнее FPS\nМеньше задержка ввода\nПинг без скачков\nБУСТ в один клик\nЗакрывает лишние программы на время игры\nТест FPS «до/после»\nЛюбая игра · 1 ПК",
     featPro: "Всё из Standard\nПомощник под твой ПК\nОчистка памяти перед игрой\nСамый быстрый DNS и тест пинга\nНастройки Fortnite · 2 ПК",
+    btnInvite: "🎁 Друзьям −20%",
+    btnShare: "📤 Поделиться ссылкой",
+    inviteScreen: "🎁 <b>Пригласи друзей</b>\n\nДруг получит <b>−20%</b> на первую покупку, а ты — <b>Pro бесплатно</b> за каждых 3 друзей, которые купили. Если Pro у тебя уже есть — <b>+1 ПК</b> к ключу.\n\nТвоя ссылка:\n<code>{link}</code>\n\nКупили по твоей ссылке: <b>{n}</b> · до награды: <b>{left}</b>",
+    inviteShare: "KairoBoost — стабильнее FPS и меньше задержка в играх. По моей ссылке −20% 🎮",
+    refFriendBought: "🎉 Твой друг купил KairoBoost по твоей ссылке! Купили: {n}, до награды: {left}.",
+    refRewardPro: "🏆 Награда за друзей — <b>KairoBoost Pro</b>!\n\nТвой ключ:\n<code>{key}</code>\n\nВведи его в программе: Настройки ⚙ → «Лицензия».",
+    refRewardPc: "🏆 Награда за друзей: твой Pro-ключ #{n} теперь работает ещё на одном ПК (+1).",
+    refWelcome: "🎁 Тебя пригласил друг — на первую покупку действует скидка −20%.",
+    appInvite: "Пригласи друзей",
+    appInviteSub: "Другу −20% на первую покупку, тебе — Pro бесплатно за каждых 3 друзей, которые купили (или +1 ПК, если Pro уже есть).",
+    appInviteBtn: "📤 Поделиться ссылкой",
+    appInviteProgress: "Купили: {n} · до награды: {left}",
+    appRefDiscount: "−20% от друга",
   },};
 
 function tr(lang, key, vars = {}) {
@@ -582,8 +720,8 @@ async function hasFile(env) {
 
 const appUrl = (env) => (env.ORIGIN ? `${env.ORIGIN}/app` : "");
 
-async function mainKeyboard(env, tier, lang) {
-  const p = prices(env);
+async function mainKeyboard(env, tier, lang, uid) {
+  const p = await userPrices(env, uid);
   const rows = [];
   if (appUrl(env)) rows.push([{ text: tr(lang, "btnApp"), web_app: { url: appUrl(env) } }]);
   if (tier < TIER.std)
@@ -595,6 +733,7 @@ async function mainKeyboard(env, tier, lang) {
   const row = [{ text: tr(lang, "btnKeys"), callback_data: "mykeys" }];
   if (await hasFile(env)) row.push({ text: tr(lang, "btnDownload"), callback_data: "download" });
   rows.push(row);
+  rows.push([{ text: tr(lang, "btnInvite"), callback_data: "invite" }]);
   rows.push([{ text: tr(lang, "btnSupport"), callback_data: "support" }, { text: tr(lang, "btnLang"), callback_data: "lang" }]);
   return { inline_keyboard: rows };
 }
@@ -642,7 +781,7 @@ async function invoiceData(env, uid, kind, lang) {
     description: tr(lang, kind === "std" ? "descStd" : "descPro"),
     payload: kind,
     currency: "XTR",
-    prices: [{ label: title, amount: prices(env)[kind] }],
+    prices: [{ label: title, amount: (await userPrices(env, uid))[kind] }],
   };
 }
 
@@ -659,12 +798,29 @@ async function sendProgram(env, chatId, lang) {
 }
 
 async function deliver(env, chatId, uid, tier, kind, stars, charge, lang) {
+  const first = !(await userPurchases(env, uid)).length;
   const { key, serial } = await makeLicenseKey(env, tier);
   await addPurchase(env, uid, { tier, kind, key, serial, stars, charge, date: new Date().toISOString() });
   await send(env, chatId, tr(lang, "thanks", { tier: TIER_NAME[tier], key }));
   await sendProgram(env, chatId, lang);
   if (env.ADMIN_ID && String(uid) !== String(env.ADMIN_ID))
     await send(env, env.ADMIN_ID, `💰 Продаж: ${TIER_NAME[tier]} (${kind}), ${stars} ⭐, користувач ${uid}, мова ${lang}`);
+  if (first) {
+    try {
+      await onFriendPurchase(env, uid);
+    } catch (e) {
+      console.log("ref error", e && e.stack);
+    }
+  }
+}
+
+async function inviteScreen(env, chatId, msgId, uid, lang) {
+  const link = await inviteLink(env, uid);
+  const ri = await refInfo(env, uid);
+  const rows = [];
+  if (link) rows.push([{ text: tr(lang, "btnShare"), url: shareUrl(link, tr(lang, "inviteShare")) }]);
+  rows.push(backRow(lang));
+  return showScreen(env, chatId, msgId, tr(lang, "inviteScreen", { link: link || "—", n: ri.n, left: ri.left }), { inline_keyboard: rows });
 }
 
 // Ключі користувача з кількістю ПК
@@ -675,7 +831,7 @@ async function keyRows(env, uid) {
     const lk = await parseLicenseKey(env, p.key);
     const serial = lk ? lk.serial : p.serial;
     const rec = serial != null ? await getJson(env, `act:${serial}`, null) : null;
-    out.push({ tier: p.tier, date: (p.date || "").slice(0, 10), key: p.key, serial, pcs: rec ? rec.pcs.length : 0, limit: PC_LIMIT[p.tier] });
+    out.push({ tier: p.tier, date: (p.date || "").slice(0, 10), key: p.key, serial, pcs: rec ? rec.pcs.length : 0, limit: PC_LIMIT[p.tier] + ((rec && rec.bonus) || 0) });
   }
   return out;
 }
@@ -718,7 +874,7 @@ async function myKeys(env, chatId, uid, lang) {
 }
 
 async function mainMenu(env, chatId, uid, lang, msgId = null) {
-  return showScreen(env, chatId, msgId, tr(lang, "about") + "\n\n" + tr(lang, "footer"), await mainKeyboard(env, await bestTier(env, uid), lang));
+  return showScreen(env, chatId, msgId, tr(lang, "about") + "\n\n" + tr(lang, "footer"), await mainKeyboard(env, await bestTier(env, uid), lang, uid));
 }
 
 // ---------------------------------------------------------------------------
@@ -805,9 +961,9 @@ export async function handleUpdate(env, u) {
   if (u.pre_checkout_query) {
     const q = u.pre_checkout_query;
     const lang = await userLang(env, q.from);
-    const p = prices(env);
+    const p = await userPrices(env, q.from.id);
     const kind = q.invoice_payload;
-    let ok = kind in p && q.currency === "XTR" && q.total_amount === p[kind];
+    let ok = ["std", "pro", "up"].includes(kind) && q.currency === "XTR" && q.total_amount === p[kind];
     let error = tr(lang, "priceChanged");
     if (ok) {
       const tier = await bestTier(env, q.from.id);
@@ -851,6 +1007,7 @@ export async function handleUpdate(env, u) {
         inline_keyboard: [[{ text: tr(lang, "btnTerms"), callback_data: "terms" }], backRow(lang)],
       });
     if (c.data === "terms") return showScreen(env, chatId, msgId, tr(lang, "terms"), { inline_keyboard: [backRow(lang)] });
+    if (c.data === "invite") return inviteScreen(env, chatId, msgId, uid, lang);
     if (c.data === "lang") return showScreen(env, chatId, msgId, tr(lang, "chooseLang"), langKeyboard(lang));
     return null;
   }
@@ -882,7 +1039,8 @@ export async function handleUpdate(env, u) {
   // Адміністратор надсилає exe з підписом /setfile
   if (isAdmin && msg.document && (msg.caption || "").trim().startsWith("/setfile")) {
     await putJson(env, "file", { file_id: msg.document.file_id, name: msg.document.file_name, date: new Date().toISOString() });
-    return send(env, chatId, `✅ Файл «${msg.document.file_name}» тепер видається покупцям.`);
+    const info = await updateInfo(env).catch(() => ({ ok: false }));
+    return send(env, chatId, `✅ Файл «${msg.document.file_name}» тепер видається покупцям.` + (info.ok ? ` Версія ${info.version} — програми покупців запропонують оновитися.` : ""));
   }
   if (isAdmin && msg.document)
     return send(env, chatId, "Щоб бот видавав цей файл покупцям, надішли його ще раз із підписом /setfile.");
@@ -909,13 +1067,51 @@ export async function handleUpdate(env, u) {
     return mainMenu(env, chatId, uid, lang);
 
   // /start і все інше — головне меню
-  if (text.startsWith("/start")) await trackSource(env, uid, text);
+  if (text.startsWith("/start") && (await trackSource(env, uid, text))) await send(env, chatId, tr(lang, "refWelcome"));
   return mainMenu(env, chatId, uid, lang);
 }
 
 // ---------------------------------------------------------------------------
 // Точка входу Worker
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Автооновлення програми: версія + SHA-256 файлу, підписані тим самим ключем, що й ліцензії
+// ---------------------------------------------------------------------------
+
+const UPDATE_PREFIX = "KairoBoost-Update-v1|";
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+async function tgFileBytes(env, fileId) {
+  const f = await tg(env, "getFile", { file_id: fileId });
+  if (!f.ok) return null;
+  const r = await fetch(`https://api.telegram.org/file/bot${(env.BOT_TOKEN || "").trim()}/${f.result.file_path}`);
+  return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+}
+
+// Версію бере з маркера @@KB-VERSION:x.y.z@@ у самому exe
+export function exeVersion(bytes) {
+  const text = new TextDecoder("latin1").decode(bytes);
+  const m = text.match(/@@KB-VERSION:(\d+\.\d+\.\d+)@@/);
+  return m ? m[1] : null;
+}
+
+async function updateInfo(env) {
+  const f = await getJson(env, "file", null);
+  if (!f) return { ok: false };
+  if (!f.sha256 || !f.version || f.metaFor !== f.file_id) {
+    const bytes = await tgFileBytes(env, f.file_id);
+    if (!bytes) return { ok: false };
+    f.sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
+    f.version = exeVersion(bytes) || "0.0.0";
+    f.size = bytes.length;
+    f.metaFor = f.file_id;
+    const msg = new TextEncoder().encode(`${UPDATE_PREFIX}${f.version}|${f.sha256}|${f.size}`);
+    f.sig = hex(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await signingKey(env), msg));
+    await putJson(env, "file", f);
+  }
+  return { ok: true, version: f.version, sha256: f.sha256, size: f.size, sig: f.sig };
+}
 
 // ---------------------------------------------------------------------------
 // Mini App: перевірка підпису Telegram (initData) і API
@@ -956,8 +1152,9 @@ export async function appApi(env, action, user, body) {
     return {
       ok: true,
       t: Object.fromEntries(APP_TEXT_KEYS.map((k) => [k, tr(lang, k)])),
-      prices: prices(env),
+      prices: await userPrices(env, uid),
       tier: await bestTier(env, uid),
+      invite: { link: await inviteLink(env, uid), ...(await refInfo(env, uid)), share: tr(lang, "inviteShare") },
       keys: keys.map((k) => ({ tier: k.tier, serial: k.serial, key: k.key, pcs: k.pcs, limit: k.limit })),
       hasFile: await hasFile(env),
     };
@@ -1048,6 +1245,22 @@ export default {
       return new Response(hook.ok ? "Готово: бот підключено ✅" : "Помилка: " + JSON.stringify(hook), {
         headers: { "content-type": "text/plain; charset=utf-8" },
       });
+    }
+
+    if (url.pathname === "/api/update") {
+      let res;
+      try {
+        res = await updateInfo(env);
+      } catch (e) {
+        res = { ok: false };
+      }
+      return new Response(JSON.stringify(res), { headers: { "content-type": "application/json" } });
+    }
+    if (url.pathname === "/api/update/file") {
+      const f = await getJson(env, "file", null);
+      const bytes = f && (await tgFileBytes(env, f.file_id));
+      if (!bytes) return new Response("not found", { status: 404 });
+      return new Response(bytes, { headers: { "content-type": "application/octet-stream" } });
     }
 
     if (url.pathname === "/api/license" && request.method === "POST") {

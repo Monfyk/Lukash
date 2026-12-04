@@ -7,6 +7,9 @@
 #include "edition.h"
 #include "games.h"
 #include "license.h"
+#include "fpsmon.h"
+#include "bgapps.h"
+#include "update.h"
 
 #include <commdlg.h>
 #include "advisor.h"
@@ -226,7 +229,7 @@ struct LiveTarget {
     }
 };
 
-enum Page { PageHome, PageAdvisor, PageFortnite, PageTweaks, PageTimer, PageRam, PageNet, PageDns, PageGame, PageInfo, PageSettings, PageCount };
+enum Page { PageHome, PageAdvisor, PageFortnite, PageTweaks, PageBench, PageApps, PageTimer, PageRam, PageNet, PageDns, PageGame, PageInfo, PageSettings, PageCount };
 
 struct DnsRow {
     int provider = -1;  // -1 = поточний DNS від провайдера
@@ -358,6 +361,39 @@ struct App {
     bool dnsTested = false;
     std::atomic<bool> dnsIntercepted{false};
     bool lowPower = false;       // економний режим зараз активний
+
+    // Тест FPS «до/після»
+    Task benchTask;
+    std::atomic<int> benchPhase{0};
+    std::atomic<float> benchProgress{0}, benchLive{0};
+    std::atomic<int> benchSecLeft{0};
+    int benchSecIdx = 1;  // 60 с
+    std::mutex benchMutex;
+    std::string benchErr;
+    fps::Stats benchA, benchB;
+    std::vector<float> benchFtA, benchFtB;
+    bool benchHasResult = false;
+    std::atomic<bool> benchWantBoost{false};  // потік тесту просить увімкнути БУСТ
+    std::atomic<bool> benchNotify{false};
+    bool benchCopyReq = false;
+    double benchCopiedTime = 0;
+    ImVec2 benchCardMin, benchCardMax;
+
+    // Фонові програми
+    Task bgTask;
+    std::mutex bgMutex;
+    std::vector<bg::App> bgList;
+    bool bgListed = false;
+    std::vector<std::string> bgClose;  // закривати при БУСТі
+    bool bgAuto = false;
+
+    // Оновлення
+    std::mutex updMutex;
+    upd::Info updInfo;
+    bool updAvail = false;
+    std::string updErr;
+    std::atomic<bool> updBusy{false}, updRestart{false}, updNotify{false};
+    std::atomic<float> updProgress{0};
 };
 
 static App* g_app = nullptr;
@@ -426,6 +462,11 @@ static void SaveSettings(const App& a) {
     put("Rounding", std::to_string(a.rounding));
     put("AutoBoost", a.autoBoost ? "1" : "0");
     put("TrayHintShown", a.trayHintShown ? "1" : "0");
+    std::string bgl;
+    for (auto& e : a.bgClose) bgl += (bgl.empty() ? "" : ";") + e;
+    put("BgClose", bgl);
+    put("BgAuto", a.bgAuto ? "1" : "0");
+    put("BenchSec", std::to_string(a.benchSecIdx));
 }
 
 static void LoadSettings(App& a) {
@@ -476,6 +517,20 @@ static void LoadSettings(App& a) {
     if ((v = get("Rounding")) != "\x01") a.rounding = std::clamp((float)atof(v.c_str()), 0.0f, 16.0f);
     if ((v = get("AutoBoost")) != "\x01") a.autoBoost = v == "1";
     if ((v = get("TrayHintShown")) != "\x01") a.trayHintShown = v == "1";
+    if ((v = get("BgAuto")) != "\x01") a.bgAuto = v == "1";
+    if ((v = get("BenchSec")) != "\x01") a.benchSecIdx = std::clamp(atoi(v.c_str()), 0, 2);
+    if ((v = get("BgClose")) != "\x01") {
+        a.bgClose.clear();
+        std::string cur;
+        for (char c : v + ";") {
+            if (c == ';') {
+                if (!cur.empty()) a.bgClose.push_back(cur);
+                cur.clear();
+            } else {
+                cur += c;
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -695,9 +750,11 @@ static void StartGameMode(App& a) {
     ULONG res = (ULONG)std::lround(a.gameRes * 10000.0);
     a.gameStop = false;
     SaveSettings(a);
-    a.gameTask.Start([&a, exe, res] {
-        lb::RunGameMode(exe, res, a.gameStop, &a.gamePid, [&a](DWORD) {
+    std::vector<std::string> closeList = a.bgAuto ? a.bgClose : std::vector<std::string>();
+    a.gameTask.Start([&a, exe, res, closeList] {
+        lb::RunGameMode(exe, res, a.gameStop, &a.gamePid, [&a, closeList](DWORD) {
             if (a.ramAuto && a.ramMode == 0) a.ramRequest = true;
+            if (!closeList.empty()) std::thread([closeList] { bg::Close(closeList); }).detach();
         });
     });
 }
@@ -1050,6 +1107,15 @@ static void PageHomeUi(App& a) {
         else
             ImGui::TextColored(kWarn, TR("  Чекаю на запуск %s..."), a.gameExe);
     }
+    ImGui::Spacing();
+    if (a.bgAuto && !a.bgClose.empty())
+        ImGui::TextColored(kGood, TR("Під час гри закриваються фонові програми: %d"), (int)a.bgClose.size());
+    else
+        ImGui::TextColored(kMuted, "%s", TR("Фонові програми під час гри не закриваються."));
+    ImGui::SameLine();
+    if (ImGui::SmallButton(TR("Налаштувати"))) a.page = PageApps;
+    ImGui::SameLine(0, S(16));
+    if (ImGui::SmallButton(TR("Перевірити FPS до/після"))) a.page = PageBench;
     EndCard();
 
     ImGui::Spacing();
@@ -2249,6 +2315,477 @@ static void PageGameUi(App& a) {
     EndCard();
 }
 
+// ---------------------------------------------------------------------------
+// Тест FPS «до/після»
+// ---------------------------------------------------------------------------
+
+enum BenchPhase { BenchIdle, BenchWaitGame, BenchCountdown, BenchA, BenchSwitch, BenchB, BenchDone, BenchError };
+static const int kBenchSecs[] = {30, 60, 90};
+static const char* kBenchSecsNames[] = {"30 с", "60 с", "90 с"};
+
+static void BenchBeep(int n) {
+    for (int i = 0; i < n; ++i) {
+        Beep(1046, 120);
+        if (i + 1 < n) Sleep(80);
+    }
+}
+
+static void StartBench(App& a) {
+    if (a.benchTask.running) return;
+    std::string exe = a.gameExe;
+    int secs = kBenchSecs[std::clamp(a.benchSecIdx, 0, 2)];
+    {
+        std::lock_guard<std::mutex> l(a.benchMutex);
+        a.benchErr.clear();
+    }
+    a.benchProgress = 0;
+    a.benchTask.Start([&a, exe, secs] {
+        bool wasBoost = a.gameTask.running;
+        auto stopped = [&a] { return (bool)a.benchTask.cancel; };
+        auto finish = [&a, wasBoost](int phase, const std::string& err) {
+            fps::Stop();
+            if (!err.empty()) {
+                std::lock_guard<std::mutex> l(a.benchMutex);
+                a.benchErr = err;
+                lb::Log("[!] %s", TR(err.c_str()));
+            }
+            if (wasBoost && !a.gameTask.running) a.benchWantBoost = true;  // повертаємо БУСТ, як було
+            a.benchPhase = phase;
+        };
+        // Чекає sec секунд, оновлюючи прогрес; false — тест скасовано або гру закрито
+        DWORD pid = 0;
+        auto wait = [&](double sec, int phase) {
+            a.benchPhase = phase;
+            double t0 = lb::NowMs();
+            int n = 0;
+            while (!stopped()) {
+                double el = (lb::NowMs() - t0) / 1000.0;
+                if (el >= sec) return true;
+                a.benchProgress = (float)(el / sec);
+                a.benchSecLeft = (int)std::ceil(sec - el);
+                a.benchLive = (float)fps::LiveFps();
+                if (++n % 10 == 0 && lb::FindProcess(exe) != pid) return false;
+                Sleep(100);
+            }
+            return false;
+        };
+
+        a.benchPhase = BenchWaitGame;
+        while (!stopped() && !(pid = lb::FindProcess(exe))) Sleep(500);
+        if (stopped()) return finish(BenchIdle, "");
+        std::string err;
+        if (!fps::Start(pid, err)) return finish(BenchError, err);
+        lb::Log(TR("Тест FPS: через 10 с починаю запис (спершу без БУСТу)"));
+        if (!wait(10, BenchCountdown)) return finish(stopped() ? BenchIdle : BenchError, stopped() ? "" : "Гру закрито під час тесту.");
+
+        // 1. Без БУСТу: вимикаємо режим гри і повертаємо грі звичайний пріоритет
+        if (a.gameTask.running) {
+            a.gameStop = true;
+            for (int i = 0; i < 100 && a.gameTask.running; ++i) Sleep(50);
+        }
+        if (HANDLE h = OpenProcess(PROCESS_SET_INFORMATION, FALSE, pid)) {
+            SetPriorityClass(h, NORMAL_PRIORITY_CLASS);
+            CloseHandle(h);
+        }
+        if (fps::Take().empty())
+            return finish(BenchError, "Не бачу кадрів гри. Переконайся, що гра відкрита на весь екран і не згорнута, і спробуй ще раз.");
+        BenchBeep(1);
+        if (!wait(secs, BenchA)) return finish(stopped() ? BenchIdle : BenchError, stopped() ? "" : "Гру закрито під час тесту.");
+        std::vector<float> ftA = fps::Take();
+
+        // 2. Вмикаємо БУСТ і даємо кілька секунд, щоб усе застосувалося
+        BenchBeep(2);
+        a.benchWantBoost = true;
+        if (!wait(6, BenchSwitch)) return finish(stopped() ? BenchIdle : BenchError, stopped() ? "" : "Гру закрито під час тесту.");
+        fps::Take();
+        if (!wait(secs, BenchB)) return finish(stopped() ? BenchIdle : BenchError, stopped() ? "" : "Гру закрито під час тесту.");
+        std::vector<float> ftB = fps::Take();
+        fps::Stop();
+
+        fps::Stats sa = fps::Analyze(ftA), sb = fps::Analyze(ftB);
+        if (sa.frames < 50 || sb.frames < 50) return finish(BenchError, "Замало кадрів для порівняння. Спробуй ще раз, не згортаючи гру.");
+        {
+            std::lock_guard<std::mutex> l(a.benchMutex);
+            a.benchA = sa;
+            a.benchB = sb;
+            a.benchFtA = ftA;
+            a.benchFtB = ftB;
+            a.benchHasResult = true;
+        }
+        lb::Log(TR("Тест FPS: середній %.0f → %.0f, 1%% low %.0f → %.0f"), sa.avgFps, sb.avgFps, sa.low1, sb.low1);
+        BenchBeep(3);
+        a.benchNotify = true;
+        a.benchPhase = BenchDone;
+    });
+}
+
+// Часи кадрів, стиснуті до n точок (у кожній — найдовший кадр, щоб фризи було видно)
+static std::vector<float> Squeeze(const std::vector<float>& v, int n) {
+    std::vector<float> out;
+    if (v.empty()) return out;
+    int step = std::max(1, (int)v.size() / n);
+    for (size_t i = 0; i < v.size(); i += step) {
+        float m = 0;
+        for (size_t j = i; j < std::min(v.size(), i + step); ++j) m = std::max(m, v[j]);
+        out.push_back(m);
+    }
+    return out;
+}
+
+static void DeltaText(double before, double after, bool lowerBetter, const char* fmt) {
+    double d = before > 0 ? (after - before) / before * 100.0 : 0;
+    bool good = lowerBetter ? d < -2 : d > 2, bad = lowerBetter ? d > 2 : d < -2;
+    ImVec4 c = good ? kGood : (bad ? kBad : kMuted);
+    (void)fmt;
+    if (std::fabs(d) < 0.5)
+        ImGui::TextColored(c, "%s", TR("без змін"));
+    else
+        ImGui::TextColored(c, "%+.0f%%", d);
+}
+
+static void PageBenchUi(App& a) {
+    Title(TR("Тест FPS"),
+          TR("Чесне порівняння: програма записує FPS у твоїй грі спершу без БУСТу, потім з БУСТом, і показує різницю. "
+             "Нічого не впроваджує в гру — читає лише системні події Windows, тож це безпечно для античитів."));
+    int phase = a.benchPhase;
+    bool running = a.benchTask.running;
+
+    BeginCard("bench", ImVec2(0, 0));
+    SectionTitle(TR("Як провести тест"));
+    HelpText(TR("1. Запусти гру і зайди туди, де картинка не дуже змінюється: тренування, творчий режим, порожня карта."));
+    HelpText(TR("2. Натисни «Почати тест» і повернись у гру. Через 10 с почнеться запис."));
+    HelpText(TR("3. Залишайся в тій самій сцені весь час. Один сигнал — запис без БУСТу, два — увімкнено БУСТ, три — готово."));
+    ImGui::Spacing();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(TR("Гра:"));
+    ImGui::SameLine();
+    ImGui::TextColored(kAccent, "%s", KB_ED(std::string("Fortnite"), game::DisplayName()).c_str());
+    ImGui::SameLine(0, S(24));
+    ImGui::TextUnformatted(TR("Кожен запис:"));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(S(90));
+    ImGui::BeginDisabled(running);
+    if (ImGui::Combo("##bsec", &a.benchSecIdx, TrList(kBenchSecsNames, 3).data(), 3)) SaveSettings(a);
+    ImGui::EndDisabled();
+    ImGui::Spacing();
+    if (!running) {
+        if (AccentButton(TR("Почати тест"), ImVec2(S(220), S(44)))) StartBench(a);
+    } else {
+        if (AccentButton(TR("Скасувати"), ImVec2(S(220), S(44)), kBad)) a.benchTask.cancel = true;
+        ImGui::SameLine();
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (S(44) - ImGui::GetTextLineHeight()) * 0.5f);
+        char st[256] = "";
+        int left = a.benchSecLeft;
+        float live = a.benchLive;
+        switch (phase) {
+            case BenchWaitGame: snprintf(st, sizeof(st), TR("  Чекаю на запуск %s..."), a.gameExe); break;
+            case BenchCountdown: snprintf(st, sizeof(st), TR("  Повертайся в гру — запис через %d с"), left); break;
+            case BenchA: snprintf(st, sizeof(st), TR("  Запис без БУСТу: %d с · %.0f FPS"), left, live); break;
+            case BenchSwitch: snprintf(st, sizeof(st), "%s", TR("  Вмикаю БУСТ...")); break;
+            case BenchB: snprintf(st, sizeof(st), TR("  Запис з БУСТом: %d с · %.0f FPS"), left, live); break;
+            default: break;
+        }
+        ImGui::TextColored(phase == BenchA ? kWarn : kGood, "%s", st);
+        if (phase == BenchA || phase == BenchB || phase == BenchCountdown) {
+            ImGui::PushStyleColor(ImGuiCol_PlotHistogram, phase == BenchA ? kWarn : kGood);
+            ImGui::PushStyleColor(ImGuiCol_FrameBg, kPanel2);
+            ImGui::ProgressBar(a.benchProgress, ImVec2(-1, S(6)), "");
+            ImGui::PopStyleColor(2);
+        }
+    }
+    {
+        std::lock_guard<std::mutex> l(a.benchMutex);
+        if (!a.benchErr.empty() && phase == BenchError) {
+            ImGui::Spacing();
+            InfoBox(TR(a.benchErr.c_str()), kBad);
+        }
+    }
+    EndCard();
+
+    std::lock_guard<std::mutex> l(a.benchMutex);
+    if (!a.benchHasResult) return;
+    const fps::Stats &A = a.benchA, &B = a.benchB;
+    ImGui::Spacing();
+    BeginCard("benchres", ImVec2(0, 0));
+    ImGui::PushFont(g_fontTitle);
+    ImGui::TextColored(kAccent, "KAIRO");
+    ImGui::SameLine(0, S(4));
+    ImGui::TextUnformatted(TR("BOOST · тест FPS"));
+    ImGui::PopFont();
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(4));
+    ImGui::TextColored(kMuted, "  %s", KB_ED(std::string("Fortnite"), game::DisplayName()).c_str());
+
+    // Головні цифри: плавність важливіша за середній FPS
+    float avail = ImGui::GetContentRegionAvail().x, sp = ImGui::GetStyle().ItemSpacing.x;
+    float w = (avail - sp * 2) / 3;
+    auto big = [&](const char* id, const char* label, double before, double after, bool lowerBetter, const char* unit) {
+        BeginCard(id, ImVec2(w, S(112)));
+        ImGui::TextColored(kMuted, "%s", label);
+        double d = before > 0 ? (after - before) / before * 100.0 : 0;
+        bool good = lowerBetter ? d < -2 : d > 2, bad = lowerBetter ? d > 2 : d < -2;
+        ImGui::PushFont(g_fontBig);
+        if (std::fabs(d) < 0.5)
+            ImGui::TextColored(kMuted, "%s", TR("без змін"));
+        else
+            ImGui::TextColored(good ? kGood : (bad ? kBad : kMuted), "%+.0f%%", d);
+        ImGui::PopFont();
+        ImGui::TextColored(kMuted, unit, before, after);
+        EndCard();
+    };
+    big("b1", TR("1% low (просідання)"), A.low1, B.low1, false, TR("%.0f → %.0f FPS"));
+    ImGui::SameLine();
+    big("b2", TR("Фризи"), A.stutters, B.stutters, true, TR("%.1f → %.1f за хвилину"));
+    ImGui::SameLine();
+    big("b3", TR("Середній FPS"), A.avgFps, B.avgFps, false, TR("%.0f → %.0f FPS"));
+
+    ImGui::Spacing();
+    if (ImGui::BeginTable("bt", 4, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn(TR("Показник"), 0, 2.2f);
+        ImGui::TableSetupColumn(TR("Без БУСТу"), 0, 1);
+        ImGui::TableSetupColumn(TR("З БУСТом"), 0, 1);
+        ImGui::TableSetupColumn(TR("Різниця"), 0, 1);
+        ImGui::TableHeadersRow();
+        auto row = [&](const char* name, double x, double y, bool lowerBetter, const char* fmt) {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(name);
+            ImGui::TableNextColumn();
+            ImGui::Text(fmt, x);
+            ImGui::TableNextColumn();
+            ImGui::Text(fmt, y);
+            ImGui::TableNextColumn();
+            DeltaText(x, y, lowerBetter, fmt);
+        };
+        row(TR("Середній FPS"), A.avgFps, B.avgFps, false, "%.0f");
+        row("1% low", A.low1, B.low1, false, "%.0f");
+        row("0.1% low", A.low01, B.low01, false, "%.0f");
+        row(TR("Фризів за хвилину"), A.stutters, B.stutters, true, "%.1f");
+        row(TR("Рівних кадрів, %"), A.stabilityPct, B.stabilityPct, false, "%.0f");
+        ImGui::EndTable();
+    }
+
+    // Графіки часу кадру: що нижче й рівніше — то плавніше
+    ImGui::Spacing();
+    ImGui::TextColored(kMuted, "%s", TR("Час кадру (мс): нижче й рівніше — плавніше. Піки — фризи."));
+    float maxMs = 0;
+    for (float f : a.benchFtA) maxMs = std::max(maxMs, f);
+    for (float f : a.benchFtB) maxMs = std::max(maxMs, f);
+    maxMs = std::min(maxMs * 1.1f, 100.f);
+    std::vector<float> ga = Squeeze(a.benchFtA, 400), gb = Squeeze(a.benchFtB, 400);
+    float gw = (ImGui::GetContentRegionAvail().x - sp) / 2;
+    float gx = ImGui::GetCursorPosX();
+    Dot(kWarn);
+    ImGui::TextUnformatted(TR("Без БУСТу"));
+    ImGui::SameLine(gx + gw + sp);
+    Dot(kGood);
+    ImGui::TextUnformatted(TR("З БУСТом"));
+    ImGui::PushStyleColor(ImGuiCol_PlotLines, kWarn);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, kPanel2);
+    ImGui::PlotLines("##ga", ga.data(), (int)ga.size(), 0, nullptr, 0, maxMs, ImVec2(gw, S(110)));
+    ImGui::PopStyleColor();
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_PlotLines, kGood);
+    ImGui::PlotLines("##gb", gb.data(), (int)gb.size(), 0, nullptr, 0, maxMs, ImVec2(gw, S(110)));
+    ImGui::PopStyleColor(2);
+
+    double d1 = A.low1 > 0 ? (B.low1 - A.low1) / A.low1 * 100 : 0;
+    if (std::fabs(d1) < 3 && std::fabs(A.stutters - B.stutters) < 1)
+        HelpText(TR("Різниця в межах похибки — схоже, твій ПК уже добре налаштований. Спробуй порадник: він покаже, що ще можна покращити."));
+    EndCard();
+    a.benchCardMin = ImGui::GetItemRectMin();
+    a.benchCardMax = ImGui::GetItemRectMax();
+    ImGui::Spacing();
+    if (FitButton(TR("Скопіювати результат як картинку"), ImVec2(S(300), S(38)))) a.benchCopyReq = true;
+    if (a.benchCopiedTime > 0 && lb::NowMs() - a.benchCopiedTime < 2500) {
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(kGood, "%s", TR("Скопійовано — встав у Telegram чи Discord (Ctrl+V)"));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Фонові програми
+// ---------------------------------------------------------------------------
+
+static bool BgSelected(const App& a, const std::string& exe) {
+    std::string e = lb::ToLower(exe);
+    for (auto& x : a.bgClose)
+        if (lb::ToLower(x) == e) return true;
+    return false;
+}
+
+static void RefreshBg(App& a) {
+    a.bgTask.Start([&a] {
+        auto list = bg::List();
+        std::lock_guard<std::mutex> l(a.bgMutex);
+        a.bgList = list;
+        a.bgListed = true;
+    });
+}
+
+static void CloseBgNow(App& a, std::vector<std::string> list) {
+    if (list.empty() || a.bgTask.running) return;
+    a.bgTask.Start([&a, list] {
+        int n = bg::Close(list);
+        lb::Log(TR("Фонові програми: закрито %d"), n);
+        auto fresh = bg::List();
+        std::lock_guard<std::mutex> l(a.bgMutex);
+        a.bgList = fresh;
+    });
+}
+
+static void PageAppsUi(App& a) {
+    Title(TR("Фонові програми"),
+          TR("Браузер, торенти й синхронізація файлів забирають пам'ять, процесор та інтернет прямо під час гри. "
+             "Обери, що закривати, — і БУСТ закриватиме це сам, щойно запуститься гра."));
+    if (!a.bgListed && !a.bgTask.running) RefreshBg(a);
+
+    BeginCard("bgauto", ImVec2(0, 0));
+    if (Toggle("##bgauto", a.bgAuto, false)) {
+        a.bgAuto = !a.bgAuto;
+        SaveSettings(a);
+    }
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text(TR("Закривати вибрані програми, коли запускається гра (БУСТ) — вибрано: %d"), (int)a.bgClose.size());
+    EndCard();
+    ImGui::Spacing();
+
+    BeginCard("bglist", ImVec2(0, 0));
+    SectionTitle(TR("Що зараз працює"));
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - S(350));
+    ImGui::BeginDisabled(a.bgTask.running);
+    if (FitButton(a.bgTask.running ? TR("Зачекай...") : TR("Оновити список"), ImVec2(S(140), S(34)))) RefreshBg(a);
+    ImGui::SameLine();
+    std::vector<std::string> sel;
+    {
+        std::lock_guard<std::mutex> l(a.bgMutex);
+        for (auto& x : a.bgList)
+            if (BgSelected(a, x.exe)) sel.push_back(x.exe);
+    }
+    ImGui::BeginDisabled(sel.empty());
+    if (AccentButton(TR("Закрити вибрані"), ImVec2(S(200), S(34)), kBad)) CloseBgNow(a, sel);
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    ImGui::Spacing();
+
+    std::lock_guard<std::mutex> l(a.bgMutex);
+    if (!a.bgListed) {
+        ImGui::TextColored(kMuted, "%s", TR("Дивлюся, що працює..."));
+    } else if (a.bgList.empty()) {
+        ImGui::TextColored(kGood, "%s", TR("Зайвих програм не видно — усе чисто."));
+    } else if (ImGui::BeginTable("bgt", 5, ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg)) {
+        ImGui::TableSetupColumn("##c", ImGuiTableColumnFlags_WidthFixed, S(34));
+        ImGui::TableSetupColumn(TR("Програма"), 0, 2.4f);
+        ImGui::TableSetupColumn(TR("Пам'ять"), 0, 0.8f);
+        ImGui::TableSetupColumn(TR("Процесор"), 0, 0.8f);
+        ImGui::TableSetupColumn(TR("Чому закрити"), 0, 3.2f);
+        ImGui::TableHeadersRow();
+        double totalMem = 0;
+        for (size_t i = 0; i < a.bgList.size(); ++i) {
+            const bg::App& x = a.bgList[i];
+            ImGui::PushID((int)i);
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            bool on = BgSelected(a, x.exe);
+            if (ImGui::Checkbox("##on", &on)) {
+                std::string e = lb::ToLower(x.exe);
+                a.bgClose.erase(std::remove_if(a.bgClose.begin(), a.bgClose.end(), [&](const std::string& s) { return lb::ToLower(s) == e; }),
+                                a.bgClose.end());
+                if (on) a.bgClose.push_back(x.exe);
+                SaveSettings(a);
+            }
+            if (on) totalMem += x.memMB;
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(x.name.empty() ? x.exe.c_str() : x.name.c_str());
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s · %d", x.exe.c_str(), x.processes);
+            if (x.suggested) {
+                ImGui::SameLine();
+                Pill(TR("можна закрити"), kGood);
+            }
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            if (x.memMB >= 1024)
+                ImGui::TextColored(x.memMB > 1500 ? kWarn : kText, TR("%.1f ГБ"), x.memMB / 1024.0);
+            else
+                ImGui::Text(TR("%.0f МБ"), x.memMB);
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(x.cpu > 5 ? kWarn : kText, "%.1f%%", x.cpu);
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kMuted, "%s", x.hint ? TR(x.hint) : "");
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+        if (totalMem > 0) {
+            ImGui::Spacing();
+            ImGui::TextColored(kGood, TR("Вибрані програми займають %.1f ГБ пам'яті"), totalMem / 1024.0);
+        }
+    }
+    ImGui::Spacing();
+    InfoBox(TR("Програми спершу просимо закритися самі (браузер збереже вкладки), а ті, що не закрились, завершуємо. "
+               "Незбережене в них може загубитися. Системні процеси, лаунчери ігор і античити тут не показуються й не закриваються."));
+    EndCard();
+}
+
+// ---------------------------------------------------------------------------
+// Оновлення програми
+// ---------------------------------------------------------------------------
+
+static void UpdateBanner(App& a) {
+    std::string ver;
+    {
+        std::lock_guard<std::mutex> l(a.updMutex);
+        if (!a.updAvail) return;
+        ver = a.updInfo.version;
+    }
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, Fade(kAccent, 0.12f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, S(8));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(14), S(10)));
+    ImGui::BeginChild("upd", ImVec2(0, 0), ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(kAccent, TR("Доступна нова версія %s (у тебе %s)"), ver.c_str(), upd::Version());
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - S(170) - S(44));  // правіше — шестерня налаштувань
+    if (a.updBusy) {
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kAccent);
+        ImGui::ProgressBar(a.updProgress, ImVec2(S(170), S(30)), TR("Завантажую..."));
+        ImGui::PopStyleColor();
+    } else if (AccentButton(TR("Оновити"), ImVec2(S(170), S(30)))) {
+        a.updBusy = true;
+        a.updProgress = 0;
+        std::thread([&a] {
+            upd::Info info;
+            {
+                std::lock_guard<std::mutex> l(a.updMutex);
+                info = a.updInfo;
+                a.updErr.clear();
+            }
+            std::string err;
+            if (upd::Install(info, err, &a.updProgress)) {
+                lb::Log(TR("Оновлення встановлено — перезапускаю програму"));
+                a.updRestart = true;
+            } else {
+                std::lock_guard<std::mutex> l(a.updMutex);
+                a.updErr = err;
+                lb::Log("[!] %s", TR(err.c_str()));
+            }
+            a.updBusy = false;
+        }).detach();
+    }
+    {
+        std::lock_guard<std::mutex> l(a.updMutex);
+        if (!a.updErr.empty()) ImGui::TextColored(kBad, "%s", TR(a.updErr.c_str()));
+    }
+    HelpText(TR("Оновлення перевірене цифровим підписом. Налаштування й ліцензія збережуться."));
+    ImGui::EndChild();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor();
+    ImGui::Spacing();
+}
+
 static void PageInfoUi(App&) {
     Title(TR("Як це працює"));
     BeginCard("info", ImVec2(0, 0));
@@ -2780,7 +3317,8 @@ static void DrawUi(App& a) {
     ImGui::TextColored(kMuted, KB_ED(TR("оптимізатор для Fortnite"), TR("оптимізатор для ігор")));
     ImGui::Dummy(ImVec2(0, S(14)));
 
-    const char* names[PageCount] = {TR("Головна"),     TR("Порадник"),    KB_ED("Fortnite", TR("Гра")),    TR("Твіки"),     "Timer Resolution",
+    const char* names[PageCount] = {TR("Головна"),     TR("Порадник"),    KB_ED("Fortnite", TR("Гра")),    TR("Твіки"),
+                                    TR("Тест FPS"),    TR("Фонові програми"), "Timer Resolution",
                                     TR("Очистка ОЗУ"), TR("Тест мережі"), "DNS",       TR("Режим гри"),
                                     TR("Як це працює"), TR("Налаштування")};
     for (int i = 0; i < PageSettings; ++i) {  // «Налаштування» — окремо, кнопкою-шестернею
@@ -2833,6 +3371,7 @@ static void DrawUi(App& a) {
         InfoBox(TR("Програма запущена без прав адміністратора — твіки, QoS і очистка ОЗУ не спрацюють."), kBad);
         ImGui::Spacing();
     }
+    UpdateBanner(a);
 #if KB_IS_SALE
     if (!lic::HasAccess() && a.page != PageSettings && a.page != PageInfo) {
         ActivationRequiredUi(a);
@@ -2845,6 +3384,8 @@ static void DrawUi(App& a) {
         case PageAdvisor: PageAdvisorUi(a); break;
         case PageFortnite: PageFortniteUi(a); break;
         case PageTweaks: PageTweaksUi(a); break;
+        case PageBench: PageBenchUi(a); break;
+        case PageApps: PageAppsUi(a); break;
         case PageTimer: PageTimerUi(a); break;
         case PageRam: PageRamUi(a); break;
         case PageNet: PageNetUi(a); break;
@@ -3116,8 +3657,67 @@ static void HideWindow(HWND hwnd, bool toTray) {
         ShowWindow(hwnd, SW_MINIMIZE);
 }
 
+// Копіює прямокутник щойно намальованого кадру в буфер обміну як картинку (результат тесту FPS)
+static bool CaptureToClipboard(HWND hwnd, ImVec2 mn, ImVec2 mx) {
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(g_swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back)) || !back) return false;
+    D3D11_TEXTURE2D_DESC d;
+    back->GetDesc(&d);
+    int x0 = std::clamp((int)mn.x, 0, (int)d.Width), y0 = std::clamp((int)mn.y, 0, (int)d.Height);
+    int x1 = std::clamp((int)mx.x, 0, (int)d.Width), y1 = std::clamp((int)mx.y, 0, (int)d.Height);
+    int w = x1 - x0, h = y1 - y0;
+    bool ok = false;
+    D3D11_TEXTURE2D_DESC sd = d;
+    sd.Usage = D3D11_USAGE_STAGING;
+    sd.BindFlags = 0;
+    sd.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    sd.MiscFlags = 0;
+    ID3D11Texture2D* st = nullptr;
+    if (w > 0 && h > 0 && SUCCEEDED(g_device->CreateTexture2D(&sd, nullptr, &st))) {
+        g_context->CopyResource(st, back);
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (SUCCEEDED(g_context->Map(st, 0, D3D11_MAP_READ, 0, &m))) {
+            HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, sizeof(BITMAPINFOHEADER) + (size_t)w * h * 4);
+            if (g) {
+                auto* bi = (BITMAPINFOHEADER*)GlobalLock(g);
+                *bi = BITMAPINFOHEADER{};
+                bi->biSize = sizeof(BITMAPINFOHEADER);
+                bi->biWidth = w;
+                bi->biHeight = h;  // рядки знизу вгору
+                bi->biPlanes = 1;
+                bi->biBitCount = 32;
+                bi->biCompression = BI_RGB;
+                auto* px = (unsigned char*)(bi + 1);
+                bool rgba = d.Format == DXGI_FORMAT_R8G8B8A8_UNORM || d.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+                for (int y = 0; y < h; ++y) {
+                    const unsigned char* src = (const unsigned char*)m.pData + (size_t)(y0 + y) * m.RowPitch + (size_t)x0 * 4;
+                    unsigned char* dst = px + (size_t)(h - 1 - y) * w * 4;
+                    for (int x = 0; x < w; ++x) {
+                        dst[x * 4 + 0] = rgba ? src[x * 4 + 2] : src[x * 4 + 0];
+                        dst[x * 4 + 1] = src[x * 4 + 1];
+                        dst[x * 4 + 2] = rgba ? src[x * 4 + 0] : src[x * 4 + 2];
+                        dst[x * 4 + 3] = 255;
+                    }
+                }
+                GlobalUnlock(g);
+                if (OpenClipboard(hwnd)) {
+                    EmptyClipboard();
+                    ok = SetClipboardData(CF_DIB, g) != nullptr;
+                    CloseClipboard();
+                }
+                if (!ok) GlobalFree(g);
+            }
+            g_context->Unmap(st, 0);
+        }
+        st->Release();
+    }
+    back->Release();
+    return ok;
+}
+
 int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
     bool startInTray = cmdLine && strstr(cmdLine, "--tray");  // автозапуск з Windows
+    bool justUpdated = upd::AfterUpdate(cmdLine);  // після оновлення: чекаємо, поки закриється стара копія
     // Лише одна копія: повторний запуск показує вже відкрите вікно (зокрема з трею)
     HANDLE single = CreateMutexW(nullptr, TRUE, L"KairoBoost_SingleInstance");
     if (single && GetLastError() == ERROR_ALREADY_EXISTS) {
@@ -3170,6 +3770,40 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
     app.resMs = app.gameRes;
     lb::Log(TR("KairoBoost запущено. Windows build %lu%s"), app.build,
             app.elevated ? "" : TR(" — [!] без прав адміністратора"));
+#ifdef KB_DEMO
+    {
+        std::vector<float> fa, fb;
+        unsigned seed = 7;
+        auto rnd = [&seed] { seed = seed * 1103515245u + 12345u; return (seed >> 16) % 1000 / 1000.0f; };
+        for (int i = 0; i < 9000; ++i) fa.push_back(6.2f + rnd() * 1.8f + (rnd() < 0.006f ? 22 + rnd() * 25 : 0));
+        for (int i = 0; i < 9400; ++i) fb.push_back(6.0f + rnd() * 1.1f + (rnd() < 0.0015f ? 14 + rnd() * 12 : 0));
+        app.benchFtA = fa;
+        app.benchFtB = fb;
+        app.benchA = fps::Analyze(fa);
+        app.benchB = fps::Analyze(fb);
+        app.benchHasResult = true;
+        app.page = PageBench;
+    }
+#endif
+    if (justUpdated) lb::Log(TR("[OK] Програму оновлено до версії %s"), upd::Version());
+    // Перевірка оновлень: при запуску і далі раз на 6 годин
+    if (upd::Enabled())
+        std::thread([&app] {
+            Sleep(4000);
+            for (;;) {
+                upd::Info info;
+                if (upd::Check(info)) {
+                    std::lock_guard<std::mutex> l(app.updMutex);
+                    if (!app.updAvail || app.updInfo.version != info.version) {
+                        app.updInfo = info;
+                        app.updAvail = true;
+                        app.updNotify = true;
+                        lb::Log(TR("Доступна нова версія %s"), info.version.c_str());
+                    }
+                }
+                Sleep(6 * 3600 * 1000);
+            }
+        }).detach();
 
     WNDCLASSEXW wc{sizeof(wc), CS_CLASSDC, WndProc, 0, 0, inst, LoadIconW(inst, MAKEINTRESOURCEW(1)), nullptr,
                    nullptr, nullptr, L"KairoBoostWnd", nullptr};
@@ -3257,6 +3891,15 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
         }
         if (done) break;
         RamScheduler(app);
+        if (app.benchWantBoost.exchange(false)) StartGameMode(app);
+        if (app.benchNotify.exchange(false))
+            TrayBalloon(L"KairoBoost", i18n::TrW("Тест FPS завершено — відкрий програму, щоб побачити результат").c_str());
+        if (app.updNotify.exchange(false))
+            TrayBalloon(L"KairoBoost", i18n::TrW("Доступна нова версія KairoBoost — онови її на головній сторінці").c_str());
+        if (app.updRestart) {
+            if (upd::Relaunch()) break;
+            app.updRestart = false;
+        }
 
         if (IsIconic(hwnd) || !IsWindowVisible(hwnd)) continue;
         if (g_occluded) {
@@ -3280,6 +3923,10 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
         g_context->OMSetRenderTargets(1, &g_rtv, nullptr);
         g_context->ClearRenderTargetView(g_rtv, clear);
         ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+        if (app.benchCopyReq) {
+            app.benchCopyReq = false;
+            if (CaptureToClipboard(hwnd, app.benchCardMin, app.benchCardMax)) app.benchCopiedTime = lb::NowMs();
+        }
         // Без очікування vsync: частоту кадрів і так обмежує цикл вище
         g_occluded = g_swapChain->Present(busyFrames > 0 ? 1 : 0, 0) == DXGI_STATUS_OCCLUDED;
     }
@@ -3294,6 +3941,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
     app.ramTask.Join();
     app.dnsTask.Join();
     app.advTask.Join();
+    app.benchTask.Join();
+    app.bgTask.Join();
+    fps::Stop();
     lb::SetLogSink(nullptr);
     lb::Shutdown();
 

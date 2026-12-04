@@ -35,4 +35,9 @@ const char* PeriodicCheck();
 
 bool Verify(const std::string& key, Tier& tier, unsigned& serial);
 
+// Для автооновлення: адреса бота ("" — не вписана), SHA-256 і перевірка підпису продавця (r||s, 64 байти)
+std::string ServerBase();
+bool Sha256(const unsigned char* data, size_t len, unsigned char out[32]);
+bool VerifySigned(const std::string& msg, const unsigned char sig[64]);
+
 }  // namespace lic

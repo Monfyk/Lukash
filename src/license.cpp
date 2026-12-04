@@ -61,7 +61,7 @@ static bool Decode(const std::string& text, std::vector<unsigned char>& out, siz
     return true;
 }
 
-static bool Sha256(const unsigned char* data, size_t len, unsigned char out[32]) {
+bool Sha256(const unsigned char* data, size_t len, unsigned char out[32]) {
     BCRYPT_ALG_HANDLE alg = nullptr;
     BCRYPT_HASH_HANDLE h = nullptr;
     bool ok = BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) == 0 &&
@@ -117,12 +117,30 @@ static Status g_status;
 // Онлайн-активація: Standard — 1 ПК, Pro — 2 ПК (лічить бот)
 // ---------------------------------------------------------------------------
 
-static std::string LicUrl() {
+std::string ServerBase() {
     std::string u;
     for (int i = 0; i < (int)sizeof(kLicUrl) && kLicUrl[i]; ++i) u += kLicUrl[i];
     if (u.rfind("https://", 0) != 0 && u.rfind("http://", 0) != 0) return "";  // маркер не замінено
     while (!u.empty() && u.back() == '/') u.pop_back();
-    return u + "/api/license";
+    return u;
+}
+
+static std::string LicUrl() {
+    std::string u = ServerBase();
+    return u.empty() ? "" : u + "/api/license";
+}
+
+bool VerifySigned(const std::string& msg, const unsigned char sig[64]) {
+    unsigned char hash[32];
+    if (!Sha256((const unsigned char*)msg.data(), msg.size(), hash)) return false;
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_KEY_HANDLE k = nullptr;
+    bool ok = BCryptOpenAlgorithmProvider(&alg, BCRYPT_ECDSA_P256_ALGORITHM, nullptr, 0) == 0 &&
+              BCryptImportKeyPair(alg, nullptr, BCRYPT_ECCPUBLIC_BLOB, &k, (PUCHAR)kPublicKey, sizeof(kPublicKey), 0) == 0 &&
+              BCryptVerifySignature(k, nullptr, hash, 32, (PUCHAR)sig, 64, 0) == 0;
+    if (k) BCryptDestroyKey(k);
+    if (alg) BCryptCloseAlgorithmProvider(alg, 0);
+    return ok;
 }
 
 bool OnlineEnabled() { return KB_IS_SALE && !LicUrl().empty(); }

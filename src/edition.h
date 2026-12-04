@@ -11,6 +11,6 @@
 #define KB_IS_SALE 0
 #endif
 
-#define KB_VERSION "1.0.0"
+#define KB_VERSION "1.1.0"
 // Посилання на магазин (кнопки «Купити Pro»). Порожнє — кнопки приховано.
 #define KB_SHOP_URL ""

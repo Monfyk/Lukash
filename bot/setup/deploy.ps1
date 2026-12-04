@@ -165,7 +165,14 @@ if (-not $exe) {
             $ok = $LASTEXITCODE -eq 0
         }
         Remove-Item $tmp -ErrorAction SilentlyContinue
-        if ($ok) { Write-Host "Програму додано — бот видаватиме її покупцям ✅" -ForegroundColor Green }
+        if ($ok) {
+            Write-Host "Програму додано — бот видаватиме її покупцям ✅" -ForegroundColor Green
+            # Бот читає версію з exe і підписує її — програми покупців запропонують оновитися
+            try {
+                $u = Invoke-RestMethod -Uri "$workerUrl/api/update" -TimeoutSec 60
+                if ($u.ok) { Write-Host ("Версія програми: " + $u.version + " — у покупців з'явиться кнопка «Оновити» ✅") -ForegroundColor Green }
+            } catch {}
+        }
         else { Write-Host "Файл надіслано, але не вдалося зберегти в сховище — надішли exe боту з підписом /setfile." -ForegroundColor Yellow }
     }
 }
