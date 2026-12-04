@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 from dataclasses import dataclass, field
 
 import httpx
@@ -52,6 +54,21 @@ class Store:
 
     def __init__(self, client: httpx.AsyncClient):
         self.client = client
+
+    async def get(self, url: str, params: dict | None = None, tries: int = 3) -> httpx.Response:
+        """GET з повторами на мережевих збоях і 5xx."""
+        last: Exception | None = None
+        for attempt in range(tries):
+            try:
+                resp = await self.client.get(url, params=params)
+                if resp.status_code < 500:
+                    return resp
+                last = StoreError(f"{self.title} відповів {resp.status_code}")
+            except httpx.HTTPError as e:
+                last = e
+            await asyncio.sleep(1.5 * (attempt + 1))
+        logging.getLogger(__name__).warning("GET %s failed: %s", url, last)
+        raise StoreError(f"{self.title} зараз не відповідає") from last
 
     async def categories(self) -> list[Category]:
         raise NotImplementedError

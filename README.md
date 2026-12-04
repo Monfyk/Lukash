@@ -1,2 +1,89 @@
-# Lukash
-Fortnite
+# Telegram-бот знижок на одяг
+
+Бот збирає знижки з сайтів одягу і стежить за цінами на речі, які ти йому надіслав.
+
+**Магазини:** Zara, New Yorker, Reserved, Cropp, House, Mohito (каталог для України, ціни в грн).
+
+## Що вміє
+
+- **🔥 Знижки** → обираєш бренд → «Жінки / Чоловіки» → категорію (джинси, куртки, футболки…) → бот показує речі
+  зі знижкою (фото, стара й нова ціна, % знижки, посилання), від найбільшої знижки.
+- **🛍 Усі бренди разом** → обираєш тип (напр. «Джинси») → знижки з **усіх** магазинів в одному списку.
+- **Відстеження за посиланням**: кидаєш боту посилання на річ → він запам'ятовує ціну і кожні 30 хв перевіряє.
+  Щойно ціна знизиться — надсилає повідомлення «🔥 Ціна знизилась!». Під кожною карткою також є кнопка «🔔 Стежити за ціною».
+- **📌 Мої відстеження**: список речей, за якими стежить бот, з кнопками видалення.
+
+## Чому немає H&M, Bershka, Pull&Bear, Stradivarius, Massimo Dutti
+
+Їхні сайти стоять за антибот-захистом (Akamai) і блокують автоматичні запити. Обходити такий захист бот не буде.
+Якщо в якогось із них з'явиться відкритий API, магазин додається одним файлом (див. «Як додати магазин»).
+
+## Запуск локально
+
+```bash
+pip install -r requirements.txt
+cp .env.example .env        # і впиши BOT_TOKEN від @BotFather
+python -m bot.main
+```
+
+## Хостинг 24/7
+
+Боту потрібен сервер, що працює постійно (він сам опитує Telegram, вебхук не потрібен).
+База — один файл SQLite, тому потрібен **постійний диск** (volume), інакше відстеження зникнуть після перезапуску.
+
+### Варіант 1 — будь-який VPS (Hetzner, DigitalOcean, Contabo… від ~4 €/міс)
+
+```bash
+git clone <цей репозиторій> && cd Lukash
+cp .env.example .env && nano .env      # BOT_TOKEN=...
+docker compose up -d --build
+docker compose logs -f                 # подивитись логи
+```
+
+База лежить у `./data/bot.db`, бот сам перезапускається після збоїв і перезавантаження сервера.
+
+### Варіант 2 — Fly.io
+
+```bash
+fly launch --no-deploy --copy-config   # назву app у fly.toml зроби унікальною
+fly volumes create bot_data --size 1 --region waw
+fly secrets set BOT_TOKEN=123456:ABC...
+fly deploy
+```
+
+### Варіант 3 — Railway
+
+New Project → Deploy from GitHub repo → обрати цей репозиторій (Dockerfile підхопиться сам) →
+Variables: `BOT_TOKEN` → Settings → додати Volume з mount path `/app/data`.
+
+## Налаштування (`.env`)
+
+| Змінна | За замовчуванням | Що це |
+|---|---|---|
+| `BOT_TOKEN` | — | токен від @BotFather (обов'язково) |
+| `CHECK_INTERVAL_MIN` | `30` | як часто перевіряти відстежувані речі |
+| `ZARA_LOCALE` | `ua/uk` | країна/мова Zara |
+| `DB_PATH` | `data/bot.db` | файл бази |
+
+## Як додати магазин
+
+1. Створи `bot/stores/<магазин>.py` з класом, що успадковує `Store`, і реалізуй 4 методи:
+   `categories()`, `discounted(category_id)`, `matches_url(url)`, `product_by_url(url)`.
+2. Додай його в список у `bot/stores/__init__.py`.
+
+Інші бренди групи LPP (той самий движок, що й Reserved) додаються одним рядком: `LPPStore(client, "key", "Назва", "domain.com")`.
+
+## Структура
+
+```
+bot/
+  main.py        — хендлери Telegram (меню, кнопки, посилання)
+  watcher.py     — фонова перевірка цін і сповіщення
+  db.py          — SQLite (відстежувані речі)
+  config.py      — налаштування з .env
+  stores/
+    base.py      — Product, Category, базовий Store
+    zara.py      — Zara (JSON-API сайту)
+    newyorker.py — New Yorker (публічне API каталогу)
+    lpp.py       — Reserved, Cropp, House, Mohito
+```

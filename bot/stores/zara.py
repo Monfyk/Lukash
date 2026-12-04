@@ -36,7 +36,7 @@ class Zara(Store):
         self._currency = "UAH" if locale.startswith("ua/") else "EUR"
 
     async def _get_json(self, url: str, params: dict | None = None) -> dict:
-        resp = await self.client.get(url, params=params)
+        resp = await self.get(url, params=params)
         if resp.status_code != 200:
             raise StoreError(f"Zara відповіла {resp.status_code}")
         try:
