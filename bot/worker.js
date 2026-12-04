@@ -144,20 +144,20 @@ export const T = {
   uk: {
     about: `<b>KairoBoost</b> — вичавлює з твого ПК максимум для ігор 🎮
 
-⚡ <b>Менша затримка вводу.</b> Точний таймер 0.5 мс, високий пріоритет гри, ядра процесора без «сну» — клік швидше доходить до гри.
-📈 <b>Стабільніший FPS.</b> Менше фризів і просідань: фонові програми й Windows не забирають ресурси під час гри.
-📶 <b>Пінг без стрибків.</b> Пакети гри йдуть першими (QoS), мережева карта не засинає, Windows не гальмує мережу.
-🎯 <b>БУСТ в один клік.</b> Натиснув — програма дочекається гри й увімкне все сама.
-🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — або будь-яка своя гра.
+📈 <b>Стабільніший FPS</b> — менше фризів і просідань
+⚡ <b>Менша затримка вводу</b> — гра швидше реагує на мишу й клавіатуру
+📶 <b>Пінг без стрибків</b>
+🎯 <b>БУСТ в один клік</b> — натиснув, і програма все зробить сама, щойно запуститься гра
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — або будь-яка своя гра
 
 <b>Pro</b> — ще й:
-🧠 <b>Порадник під твій ПК.</b> Знаходить, що реально ріже FPS: вимкнений XMP (до +15% FPS), гра на вбудованій відеокарті, одна планка пам'яті, Wi-Fi замість кабелю — і пояснює, що зробити.
-🧹 Очистка ОЗУ на старті гри
-🌐 Найшвидший DNS і тест пінгу до серверів
-🎮 Налаштування Fortnite для макс. FPS і пінг до регіонів
+🧠 <b>Порадник під твій ПК</b> — знаходить, що саме гальмує твій комп'ютер, і пояснює, як це виправити
+🧹 Очистка пам'яті перед грою
+🌐 Найшвидший DNS і перевірка пінгу до серверів
+🎮 Найкращі налаштування Fortnite в один клік
 
-🔒 Безпечно для акаунта: не чіпає файли й пам'ять гри — лише налаштування Windows.
-🪶 Під час гри сама майже не бере ресурсів.
+🔒 Безпечно для акаунта: не чіпає файли гри
+🪶 Сама майже не навантажує ПК
 🎁 7 днів Pro безкоштовно · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Умови покупки</b>
 
@@ -189,25 +189,25 @@ export const T = {
     cmdStart: "Головне меню", cmdBuy: "Купити ліцензію", cmdKeys: "Мої ключі", cmdTerms: "Умови покупки",
     cmdSupport: "Підтримка", cmdLang: "Мова",
     shortDesc: "Більше FPS, менша затримка, стабільніший пінг — Windows під ігри в один клік. Ключ одразу після оплати ⭐",
-    desc: "KairoBoost налаштовує Windows під ігри в один клік.\n\n⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри\n📈 Стабільніший FPS без фризів від фонових програм\n📶 Пінг без стрибків: пакети гри — першими\n🧠 Pro: порадник знаходить, що ріже FPS саме на твоєму ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра\n\nОплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.",
+    desc: "KairoBoost налаштовує Windows під ігри в один клік.\n\n📈 Стабільніший FPS, менше фризів\n⚡ Менша затримка вводу\n📶 Пінг без стрибків\n🧠 Pro: порадник знаходить, що гальмує саме твій ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра\n\nОплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.",
   },
   en: {
     about: `<b>KairoBoost</b> — squeezes the most out of your PC for gaming 🎮
 
-⚡ <b>Lower input lag.</b> A precise 0.5 ms timer, high game priority, CPU cores that never "sleep" — your click reaches the game faster.
-📈 <b>Smoother FPS.</b> Fewer stutters and drops: background apps and Windows don't steal resources while you play.
-📶 <b>Steadier ping.</b> Game packets go first (QoS), the network card never dozes off, Windows doesn't throttle the network.
-🎯 <b>One-click BOOST.</b> Press it — the app waits for your game and turns everything on by itself.
-🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — or any other game.
+📈 <b>More stable FPS</b> — fewer stutters and drops
+⚡ <b>Lower input lag</b> — the game reacts faster to your mouse and keyboard
+📶 <b>Ping without spikes</b>
+🎯 <b>One-click BOOST</b> — press it and the app does everything as soon as your game starts
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — or any other game
 
 <b>Pro</b> adds:
-🧠 <b>An advisor for your PC.</b> Finds what really costs you FPS: XMP turned off (up to +15% FPS), the game running on the integrated GPU, a single RAM stick, Wi-Fi instead of a cable — and tells you what to do.
-🧹 RAM cleanup when the game starts
-🌐 Fastest DNS and ping test to game servers
-🎮 Fortnite settings for max FPS and region ping
+🧠 <b>An advisor for your PC</b> — finds what's slowing your computer down and explains how to fix it
+🧹 Memory cleanup before you play
+🌐 Fastest DNS and ping check to game servers
+🎮 Best Fortnite settings in one click
 
-🔒 Safe for your account: never touches game files or memory — only Windows settings.
-🪶 Uses almost no resources itself while you play.
+🔒 Safe for your account: never touches game files
+🪶 Barely uses any resources itself
 🎁 7-day free Pro trial · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Terms of purchase</b>
 
@@ -239,25 +239,25 @@ export const T = {
     cmdStart: "Main menu", cmdBuy: "Buy a license", cmdKeys: "My keys", cmdTerms: "Terms of purchase",
     cmdSupport: "Support", cmdLang: "Language",
     shortDesc: "More FPS, lower input lag, steadier ping — Windows tuned for gaming in one click. Key right after payment ⭐",
-    desc: "KairoBoost tunes Windows for gaming in one click.\n\n⚡ Lower input lag: 0.5 ms timer, game priority\n📈 Smoother FPS, no stutters from background apps\n📶 Steadier ping: game packets go first\n🧠 Pro: an advisor finds what costs you FPS on your PC\n🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game\n\nPay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.",
+    desc: "KairoBoost tunes Windows for gaming in one click.\n\n📈 More stable FPS, fewer stutters\n⚡ Lower input lag\n📶 Ping without spikes\n🧠 Pro: an advisor finds what's slowing down your PC\n🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game\n\nPay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.",
   },
   de: {
     about: `<b>KairoBoost</b> — holt das Maximum aus deinem PC fürs Gaming 🎮
 
-⚡ <b>Weniger Input-Lag.</b> Präziser 0,5-ms-Timer, hohe Spielpriorität, CPU-Kerne ohne „Schlafmodus“ — dein Klick kommt schneller im Spiel an.
-📈 <b>Gleichmäßigere FPS.</b> Weniger Ruckler und Einbrüche: Hintergrund-Apps und Windows klauen beim Spielen keine Ressourcen.
-📶 <b>Stabilerer Ping.</b> Spielpakete haben Vorrang (QoS), die Netzwerkkarte schläft nicht ein, Windows drosselt das Netzwerk nicht.
-🎯 <b>BOOST mit einem Klick.</b> Drücken — die App wartet auf dein Spiel und schaltet alles selbst ein.
-🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — oder jedes andere Spiel.
+📈 <b>Stabilere FPS</b> — weniger Ruckler und Einbrüche
+⚡ <b>Weniger Input-Lag</b> — das Spiel reagiert schneller auf Maus und Tastatur
+📶 <b>Ping ohne Spitzen</b>
+🎯 <b>BOOST mit einem Klick</b> — drücken, und die App erledigt alles, sobald dein Spiel startet
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — oder jedes andere Spiel
 
 <b>Pro</b> zusätzlich:
-🧠 <b>Ein Berater für deinen PC.</b> Findet, was dich wirklich FPS kostet: XMP aus (bis zu +15% FPS), Spiel auf der integrierten Grafik, nur ein RAM-Modul, WLAN statt Kabel — und sagt dir, was zu tun ist.
-🧹 RAM-Bereinigung beim Spielstart
-🌐 Schnellster DNS und Ping-Test zu Spielservern
-🎮 Fortnite-Einstellungen für max. FPS und Region-Ping
+🧠 <b>Ein Berater für deinen PC</b> — findet, was deinen Computer bremst, und erklärt, wie du es behebst
+🧹 Speicherbereinigung vor dem Spielen
+🌐 Schnellster DNS und Ping-Check zu Spielservern
+🎮 Beste Fortnite-Einstellungen mit einem Klick
 
-🔒 Sicher für deinen Account: verändert keine Spieldateien und keinen Spielspeicher — nur Windows-Einstellungen.
-🪶 Braucht beim Spielen selbst fast keine Ressourcen.
+🔒 Sicher für deinen Account: verändert keine Spieldateien
+🪶 Braucht selbst kaum Ressourcen
 🎁 7 Tage Pro gratis · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Kaufbedingungen</b>
 
@@ -289,25 +289,25 @@ export const T = {
     cmdStart: "Hauptmenü", cmdBuy: "Lizenz kaufen", cmdKeys: "Meine Schlüssel", cmdTerms: "Kaufbedingungen",
     cmdSupport: "Support", cmdLang: "Sprache",
     shortDesc: "Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem Klick. Schlüssel sofort ⭐",
-    desc: "KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.\n\n⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität\n📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps\n📶 Stabilerer Ping: Spielpakete zuerst\n🧠 Pro: ein Berater findet, was dich auf deinem PC FPS kostet\n🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel\n\nBezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.",
+    desc: "KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.\n\n📈 Stabilere FPS, weniger Ruckler\n⚡ Weniger Input-Lag\n📶 Ping ohne Spitzen\n🧠 Pro: ein Berater findet, was deinen PC bremst\n🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel\n\nBezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.",
   },
   ru: {
     about: `<b>KairoBoost</b> — выжимает из твоего ПК максимум для игр 🎮
 
-⚡ <b>Меньше задержка ввода.</b> Точный таймер 0.5 мс, высокий приоритет игры, ядра процессора без «сна» — клик быстрее доходит до игры.
-📈 <b>Стабильнее FPS.</b> Меньше фризов и просадок: фоновые программы и Windows не забирают ресурсы во время игры.
-📶 <b>Пинг без скачков.</b> Пакеты игры идут первыми (QoS), сетевая карта не засыпает, Windows не тормозит сеть.
-🎯 <b>БУСТ в один клик.</b> Нажал — программа дождётся игры и включит всё сама.
-🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — или любая своя игра.
+📈 <b>Стабильнее FPS</b> — меньше фризов и просадок
+⚡ <b>Меньше задержка ввода</b> — игра быстрее реагирует на мышь и клавиатуру
+📶 <b>Пинг без скачков</b>
+🎯 <b>БУСТ в один клик</b> — нажал, и программа всё сделает сама, как только запустится игра
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — или любая своя игра
 
 <b>Pro</b> — ещё и:
-🧠 <b>Помощник под твой ПК.</b> Находит, что реально режет FPS: выключенный XMP (до +15% FPS), игра на встроенной видеокарте, одна планка памяти, Wi-Fi вместо кабеля — и объясняет, что сделать.
-🧹 Очистка ОЗУ при запуске игры
-🌐 Самый быстрый DNS и тест пинга до серверов
-🎮 Настройки Fortnite для макс. FPS и пинг до регионов
+🧠 <b>Помощник под твой ПК</b> — находит, что именно тормозит твой компьютер, и объясняет, как это исправить
+🧹 Очистка памяти перед игрой
+🌐 Самый быстрый DNS и проверка пинга до серверов
+🎮 Лучшие настройки Fortnite в один клик
 
-🔒 Безопасно для аккаунта: не трогает файлы и память игры — только настройки Windows.
-🪶 Во время игры сама почти не потребляет ресурсов.
+🔒 Безопасно для аккаунта: не трогает файлы игры
+🪶 Сама почти не нагружает ПК
 🎁 7 дней Pro бесплатно · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Условия покупки</b>
 
@@ -354,7 +354,7 @@ export const T = {
     cmdSupport: "Поддержка",
     cmdLang: "Язык",
     shortDesc: "Больше FPS, меньше задержка, стабильнее пинг — Windows под игры в один клик. Ключ сразу после оплаты ⭐",
-    desc: "KairoBoost настраивает Windows под игры в один клик.\n\n⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры\n📈 Стабильнее FPS без фризов от фоновых программ\n📶 Пинг без скачков: пакеты игры — первыми\n🧠 Pro: помощник находит, что режет FPS именно на твоём ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра\n\nОплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.",
+    desc: "KairoBoost настраивает Windows под игры в один клик.\n\n📈 Стабильнее FPS, меньше фризов\n⚡ Меньше задержка ввода\n📶 Пинг без скачков\n🧠 Pro: помощник находит, что тормозит именно твой ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра\n\nОплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.",
   },};
 
 function tr(lang, key, vars = {}) {

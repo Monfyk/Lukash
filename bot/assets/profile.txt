@@ -12,10 +12,10 @@ More FPS, lower input lag, steadier ping — Windows tuned for gaming in one cli
 Description (max 512):
 KairoBoost tunes Windows for gaming in one click.
 
-⚡ Lower input lag: 0.5 ms timer, game priority
-📈 Smoother FPS, no stutters from background apps
-📶 Steadier ping: game packets go first
-🧠 Pro: an advisor finds what costs you FPS on your PC
+📈 More stable FPS, fewer stutters
+⚡ Lower input lag
+📶 Ping without spikes
+🧠 Pro: an advisor finds what's slowing down your PC
 🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game
 
 Pay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.
@@ -28,10 +28,10 @@ About (max 120):
 Description (max 512):
 KairoBoost налаштовує Windows під ігри в один клік.
 
-⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри
-📈 Стабільніший FPS без фризів від фонових програм
-📶 Пінг без стрибків: пакети гри — першими
-🧠 Pro: порадник знаходить, що ріже FPS саме на твоєму ПК
+📈 Стабільніший FPS, менше фризів
+⚡ Менша затримка вводу
+📶 Пінг без стрибків
+🧠 Pro: порадник знаходить, що гальмує саме твій ПК
 🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра
 
 Оплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.
@@ -44,10 +44,10 @@ Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem 
 Description (max 512):
 KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.
 
-⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität
-📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps
-📶 Stabilerer Ping: Spielpakete zuerst
-🧠 Pro: ein Berater findet, was dich auf deinem PC FPS kostet
+📈 Stabilere FPS, weniger Ruckler
+⚡ Weniger Input-Lag
+📶 Ping ohne Spitzen
+🧠 Pro: ein Berater findet, was deinen PC bremst
 🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel
 
 Bezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.
@@ -60,10 +60,10 @@ About (max 120):
 Description (max 512):
 KairoBoost настраивает Windows под игры в один клик.
 
-⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры
-📈 Стабильнее FPS без фризов от фоновых программ
-📶 Пинг без скачков: пакеты игры — первыми
-🧠 Pro: помощник находит, что режет FPS именно на твоём ПК
+📈 Стабильнее FPS, меньше фризов
+⚡ Меньше задержка ввода
+📶 Пинг без скачков
+🧠 Pro: помощник находит, что тормозит именно твой ПК
 🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра
 
 Оплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.
