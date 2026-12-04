@@ -12,17 +12,11 @@ import re
 import time
 from urllib.parse import urlsplit
 
+from ..categories import ALL_WORDS, name_matches
 from .base import Category, Product, Store, StoreError
 
 GENDER = {"WOMAN": "Жінки", "WOMEN": "Жінки", "MAN": "Чоловіки", "MEN": "Чоловіки"}
 CLOTHES = {"CLOTHES", "ALL"}
-# Показуємо лише категорії-типи одягу (без «Joy to all», «Xmas», колабів тощо)
-TYPE_WORDS = (
-    "джинс", "штан", "куртк", "пальт", "пухов", "светр", "світшот", "cвітшот", "худі", "футбол", "топ",
-    "сорочк", "блузк", "сукн", "спідниц", "шорт", "піджак", "костюм", "комплект", "kомплект", "кардиган",
-    "верхній одяг", "взутт", "трикотаж", "в’язан", "розпродаж", "спеціальна пропозиція", "special offer",
-    "поло", "лонгслів",
-)
 CATEGORIES_TTL = 6 * 3600
 
 
@@ -98,7 +92,7 @@ class LPPStore(Store):
             name, url = (c.get("name") or "").strip(), c.get("url")
             if not url or "PRODUCTS" not in (c.get("display_mode") or ""):
                 continue
-            if not any(w in name.lower() for w in TYPE_WORDS) or url in seen:
+            if not name_matches(name, ALL_WORDS) or url in seen:
                 continue
             seen.add(url)
             cid = str(c.get("id"))

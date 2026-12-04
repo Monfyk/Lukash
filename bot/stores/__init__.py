@@ -7,19 +7,34 @@ from .lpp import LPPStore
 from .newyorker import NewYorker
 from .zara import Zara
 
-__all__ = ["Category", "Product", "Store", "StoreError", "format_price", "make_client", "build_stores", "store_for_url"]
+__all__ = ["Category", "Product", "Store", "StoreError", "format_price", "make_client", "build_stores", "store_for_url", "COUNTRIES"]
 
 
-def build_stores(client: httpx.AsyncClient, zara_locale: str) -> dict[str, Store]:
-    """Реєстр магазинів. Новий магазин = новий клас у цій папці + рядок тут."""
+# Країни: які магазини там працюють і з якою локаллю сайту
+COUNTRIES: dict[str, dict] = {
+    "ua": {"title": "🇺🇦 Україна", "zara": "ua/uk", "newyorker": ("ua", "UK"), "lpp": "ua/uk",
+           "lpp_brands": ["reserved", "cropp", "house", "mohito"]},
+    "at": {"title": "🇦🇹 Австрія", "zara": "at/en", "newyorker": ("at", "EN"), "lpp": "at/de",
+           "lpp_brands": ["reserved"]},
+}
+LPP_BRANDS = {
+    "reserved": ("Reserved", "reserved.com"),
+    "cropp": ("Cropp", "cropp.com"),
+    "house": ("House", "housebrand.com"),
+    "mohito": ("Mohito", "mohito.com"),
+}
+
+
+def build_stores(client: httpx.AsyncClient, country: str = "ua") -> dict[str, Store]:
+    """Магазини, доступні в країні. Новий магазин = новий клас у цій папці + рядок тут."""
+    cfg = COUNTRIES[country]
     stores: list[Store] = [
-        Zara(client, zara_locale),
-        NewYorker(client),
-        LPPStore(client, "reserved", "Reserved", "reserved.com"),
-        LPPStore(client, "cropp", "Cropp", "cropp.com"),
-        LPPStore(client, "house", "House", "housebrand.com"),
-        LPPStore(client, "mohito", "Mohito", "mohito.com"),
+        Zara(client, cfg["zara"]),
+        NewYorker(client, *cfg["newyorker"]),
     ]
+    for key in cfg["lpp_brands"]:
+        title, domain = LPP_BRANDS[key]
+        stores.append(LPPStore(client, key, title, domain, cfg["lpp"]))
     return {s.key: s for s in stores}
 
 

@@ -18,5 +18,6 @@ _load_dotenv()
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
 CHECK_INTERVAL_MIN = int(os.environ.get("CHECK_INTERVAL_MIN", "30"))
-ZARA_LOCALE = os.environ.get("ZARA_LOCALE", "ua/uk").strip("/")
+# Країна за замовчуванням для нових користувачів (ua / at)
+DEFAULT_COUNTRY = os.environ.get("DEFAULT_COUNTRY", "ua").strip().lower()
 DB_PATH = os.environ.get("DB_PATH", "data/bot.db")

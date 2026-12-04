@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS tracked (
     created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, url)
 );
+CREATE TABLE IF NOT EXISTS users (
+    user_id  INTEGER PRIMARY KEY,
+    country  TEXT NOT NULL,
+    disabled TEXT NOT NULL DEFAULT ''   -- вимкнені магазини через кому
+);
 """
 
 
@@ -77,6 +82,30 @@ class DB:
         cur = await self.conn.execute("DELETE FROM tracked WHERE id=? AND user_id=?", (item_id, user_id))
         await self.conn.commit()
         return cur.rowcount > 0
+
+    # ---------- налаштування користувача ----------
+    async def get_user(self, user_id: int) -> tuple[str, set[str]] | None:
+        async with self.conn.execute("SELECT country, disabled FROM users WHERE user_id=?", (user_id,)) as cur:
+            row = await cur.fetchone()
+        if not row:
+            return None
+        return row["country"], {k for k in row["disabled"].split(",") if k}
+
+    async def set_country(self, user_id: int, country: str) -> None:
+        await self.conn.execute(
+            "INSERT INTO users (user_id, country) VALUES (?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET country=excluded.country",
+            (user_id, country),
+        )
+        await self.conn.commit()
+
+    async def set_disabled(self, user_id: int, country: str, disabled: set[str]) -> None:
+        await self.conn.execute(
+            "INSERT INTO users (user_id, country, disabled) VALUES (?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET disabled=excluded.disabled",
+            (user_id, country, ",".join(sorted(disabled))),
+        )
+        await self.conn.commit()
 
     async def delete_by_id(self, item_id: int) -> None:
         await self.conn.execute("DELETE FROM tracked WHERE id=?", (item_id,))

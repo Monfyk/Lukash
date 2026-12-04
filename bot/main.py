@@ -23,8 +23,11 @@ from aiogram.types import (
 )
 
 from . import config
+from .categories import SECTIONS as ALL_SECTIONS
+from .categories import TYPES as ALL_TYPES
+from .categories import name_matches
 from .db import DB
-from .stores import Product, Store, StoreError, build_stores, format_price, make_client, store_for_url
+from .stores import COUNTRIES, Product, Store, StoreError, build_stores, format_price, make_client, store_for_url
 from .watcher import watch_loop
 
 log = logging.getLogger(__name__)
@@ -33,29 +36,14 @@ router = Router()
 BTN_SALES = "🔥 Знижки"
 BTN_TRACKED = "📌 Мої відстеження"
 BTN_HELP = "❓ Допомога"
+BTN_SETTINGS = "⚙️ Налаштування"
 PAGE_SIZE = 6
 RESULTS_TTL = 15 * 60
 URL_RE = re.compile(r"https?://\S+")
 
-# Режим «Усі бренди»: тип одягу -> ключові слова в назвах категорій магазинів
-ALL_SECTIONS = ["Жінки", "Чоловіки"]
-ALL_TYPES: list[tuple[str, tuple[str, ...]]] = [
-    ("Джинси", ("джинс",)),
-    ("Штани", ("штан",)),
-    ("Куртки / пальта", ("куртк", "пальт", "пухов", "верхній одяг")),
-    ("Светри / трикотаж", ("светр", "трикотаж", "в’язан", "кардиган", "джемпер")),
-    ("Світшоти / худі", ("світшот", "cвітшот", "светшот", "худі")),
-    ("Футболки / топи", ("футбол", "топ", "лонгслів", "поло")),
-    ("Сорочки / блузки", ("сорочк", "блузк")),
-    ("Сукні", ("сукн",)),
-    ("Спідниці", ("спідниц",)),
-    ("Шорти", ("шорт",)),
-    ("Піджаки / блейзери", ("піджак", "блейзер")),
-    ("Взуття", ("взутт",)),
-]
-
 MAIN_KB = ReplyKeyboardMarkup(
-    keyboard=[[KeyboardButton(text=BTN_SALES), KeyboardButton(text=BTN_TRACKED)], [KeyboardButton(text=BTN_HELP)]],
+    keyboard=[[KeyboardButton(text=BTN_SALES), KeyboardButton(text=BTN_TRACKED)],
+              [KeyboardButton(text=BTN_SETTINGS), KeyboardButton(text=BTN_HELP)]],
     resize_keyboard=True,
 )
 
@@ -67,23 +55,49 @@ HELP_TEXT = (
     "<b>Відстеження</b> — просто надішли мені посилання на річ з будь-якого підтримуваного магазину. "
     "Я запам'ятаю ціну і напишу, щойно вона знизиться.\n\n"
     f"<b>{BTN_TRACKED}</b> — список речей, за якими я стежу, там же можна їх прибрати.\n\n"
-    "Підтримувані магазини: {stores}"
+    f"<b>{BTN_SETTINGS}</b> — країна (від неї залежать магазини, ціни й валюта) і галочки: "
+    "які магазини показувати.\n\n"
+    "Твоя країна: {country}\nТвої магазини: {stores}"
 )
 
 # Спільний стан (заповнюється в main)
-stores: dict[str, Store] = {}
+registry: dict[str, dict[str, Store]] = {}  # країна -> {ключ магазину -> магазин}
+titles: dict[str, str] = {}                 # ключ магазину -> назва
 db: DB
+
+
+async def user_settings(user_id: int) -> tuple[str, set[str]]:
+    """(країна, вимкнені магазини) користувача."""
+    row = await db.get_user(user_id)
+    if row and row[0] in registry:
+        return row
+    return (config.DEFAULT_COUNTRY if config.DEFAULT_COUNTRY in registry else "ua"), set()
+
+
+async def user_stores(user_id: int) -> dict[str, Store]:
+    """Увімкнені магазини користувача в його країні."""
+    country, disabled = await user_settings(user_id)
+    return {k: s for k, s in registry[country].items() if k not in disabled}
+
+
+def any_stores() -> dict[str, Store]:
+    """По одному екземпляру кожного магазину — для перевірки цін за посиланням (вона не залежить від країни)."""
+    result: dict[str, Store] = {}
+    for stores in registry.values():
+        for k, s in stores.items():
+            result.setdefault(k, s)
+    return result
 
 
 class Cache:
     """Кеш результатів категорій + короткі id для посилань (callback_data ≤ 64 байт)."""
 
     def __init__(self) -> None:
-        self.results: dict[tuple[str, str], tuple[float, list[Product]]] = {}
+        self.results: dict[tuple, tuple[float, list[Product]]] = {}
         self.urls: dict[str, tuple[str, str]] = {}  # short -> (store, url)
 
     async def discounted(self, store: Store, cat_id: str) -> list[Product]:
-        key = (store.key, cat_id)
+        key = (id(store), cat_id)  # окремо для кожної країни
         hit = self.results.get(key)
         if hit and time.time() - hit[0] < RESULTS_TTL:
             return hit[1]
@@ -91,9 +105,10 @@ class Cache:
         self.results[key] = (time.time(), products)
         return products
 
-    async def discounted_all(self, section: str, type_idx: int) -> tuple[list[Product], list[str]]:
-        """Знижки на тип одягу з усіх магазинів. Повертає (товари, магазини з помилкою)."""
-        key = ("*", f"{section}:{type_idx}")
+    async def discounted_all(self, stores: dict[str, Store], section: str,
+                             type_idx: int) -> tuple[list[Product], list[str]]:
+        """Знижки на тип одягу з обраних магазинів. Повертає (товари, магазини з помилкою)."""
+        key = ("*", tuple(sorted(id(s) for s in stores.values())), section, type_idx)
         hit = self.results.get(key)
         if hit and time.time() - hit[0] < RESULTS_TTL:
             return hit[1], []
@@ -101,7 +116,7 @@ class Cache:
 
         async def one(store: Store) -> list[Product]:
             cats = [c for c in await store.categories()
-                    if c.section == section and any(w in c.name.lower() for w in words)]
+                    if c.section == section and name_matches(c.name, words)]
             found: list[Product] = []
             for c in cats:
                 found += await self.discounted(store, c.id)
@@ -134,8 +149,8 @@ cache = Cache()
 
 # ---------- допоміжне ----------
 def product_caption(p: Product) -> str:
-    store = stores.get(p.store)
-    prefix = f"{store.title} · " if store else ""
+    title = titles.get(p.store)
+    prefix = f"{title} · " if title else ""
     lines = [f'<b>{html.escape(prefix + p.name)}</b>']
     if p.on_sale:
         lines.append(f"<s>{format_price(p.old_price, p.currency)}</s> → <b>{format_price(p.price, p.currency)}</b>  (−{p.discount}%)")
@@ -163,17 +178,42 @@ async def send_product(msg: Message, p: Product, with_track_btn: bool = True) ->
     await msg.answer(caption, reply_markup=kb, disable_web_page_preview=True)
 
 
-def stores_keyboard() -> InlineKeyboardMarkup:
+SALES_TEXT = "Обери бренд або шукай одразу по всіх:"
+NO_STORES_TEXT = f"У тебе вимкнені всі магазини 🙈 Увімкни хоча б один у {BTN_SETTINGS}."
+
+
+def stores_keyboard(stores: dict[str, Store]) -> InlineKeyboardMarkup:
     btns = [InlineKeyboardButton(text=s.title, callback_data=f"st:{s.key}") for s in stores.values()]
-    rows = [[InlineKeyboardButton(text="🛍 Усі бренди разом", callback_data="all")]]
+    rows = [[InlineKeyboardButton(text="🛍 Усі бренди разом", callback_data="all")]] if len(stores) > 1 else []
     rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    rows.append([InlineKeyboardButton(text="⚙️ Магазини / країна", callback_data="settings")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+async def settings_view(user_id: int) -> tuple[str, InlineKeyboardMarkup]:
+    country, disabled = await user_settings(user_id)
+    rows = []
+    for key, s in registry[country].items():
+        mark = "⬜" if key in disabled else "✅"
+        rows.append([InlineKeyboardButton(text=f"{mark} {s.title}", callback_data=f"tg:{key}")])
+    rows.append([InlineKeyboardButton(text="🌍 Змінити країну", callback_data="cty")])
+    rows.append([InlineKeyboardButton(text="🔥 До знижок", callback_data="stores")])
+    text = (f"⚙️ <b>Налаштування</b>\n\nКраїна: <b>{COUNTRIES[country]['title']}</b>\n\n"
+            "Магазини — натисни, щоб увімкнути ✅ або вимкнути ⬜:")
+    return text, InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def country_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=c["title"], callback_data=f"setc:{code}")] for code, c in COUNTRIES.items()
+    ])
+
+
 async def track_url(msg: Message, user_id: int, url: str) -> None:
-    store = store_for_url(stores, url)
+    country, _ = await user_settings(user_id)
+    store = store_for_url(registry[country], url) or store_for_url(any_stores(), url)
     if not store:
-        names = ", ".join(s.title for s in stores.values())
+        names = ", ".join(dict.fromkeys(titles.values()))
         await msg.answer(f"Цей магазин поки не підтримується 😔\nПідтримую: {names}")
         return
     wait = await msg.answer("🔎 Дивлюсь на річ…")
@@ -203,18 +243,36 @@ async def cmd_start(msg: Message) -> None:
         "або просто надішли посилання на річ — і я повідомлю, коли вона подешевшає.",
         reply_markup=MAIN_KB,
     )
+    if not await db.get_user(msg.from_user.id):
+        await msg.answer("🌍 Спершу скажи, в якій ти країні — від цього залежать магазини, ціни й доставка:",
+                         reply_markup=country_keyboard())
+
+
+@router.message(Command("settings"))
+@router.message(F.text == BTN_SETTINGS)
+async def cmd_settings(msg: Message) -> None:
+    text, kb = await settings_view(msg.from_user.id)
+    await msg.answer(text, reply_markup=kb)
 
 
 @router.message(Command("help"))
 @router.message(F.text == BTN_HELP)
 async def cmd_help(msg: Message) -> None:
-    await msg.answer(HELP_TEXT.format(stores=", ".join(s.title for s in stores.values())), reply_markup=MAIN_KB)
+    country, _ = await user_settings(msg.from_user.id)
+    stores = await user_stores(msg.from_user.id)
+    await msg.answer(HELP_TEXT.format(country=COUNTRIES[country]["title"],
+                                      stores=", ".join(s.title for s in stores.values()) or "жодного"),
+                     reply_markup=MAIN_KB)
 
 
 @router.message(Command("sales"))
 @router.message(F.text == BTN_SALES)
 async def cmd_sales(msg: Message) -> None:
-    await msg.answer("Обери бренд або шукай одразу по всіх:", reply_markup=stores_keyboard())
+    stores = await user_stores(msg.from_user.id)
+    if not stores:
+        await msg.answer(NO_STORES_TEXT)
+        return
+    await msg.answer(SALES_TEXT, reply_markup=stores_keyboard(stores))
 
 
 @router.message(Command("list"))
@@ -268,8 +326,51 @@ async def send_page(msg: Message, products: list[Product], offset: int, more_cb:
 
 @router.callback_query(F.data == "stores")
 async def cb_stores(cq: CallbackQuery) -> None:
-    await cq.message.edit_text("Обери бренд або шукай одразу по всіх:", reply_markup=stores_keyboard())
+    stores = await user_stores(cq.from_user.id)
+    if not stores:
+        await cq.answer(NO_STORES_TEXT, show_alert=True)
+        return
+    await cq.message.edit_text(SALES_TEXT, reply_markup=stores_keyboard(stores))
     await cq.answer()
+
+
+@router.callback_query(F.data == "settings")
+async def cb_settings(cq: CallbackQuery) -> None:
+    text, kb = await settings_view(cq.from_user.id)
+    await cq.message.edit_text(text, reply_markup=kb)
+    await cq.answer()
+
+
+@router.callback_query(F.data == "cty")
+async def cb_country_menu(cq: CallbackQuery) -> None:
+    await cq.message.edit_text("🌍 Обери країну:", reply_markup=country_keyboard())
+    await cq.answer()
+
+
+@router.callback_query(F.data.startswith("setc:"))
+async def cb_set_country(cq: CallbackQuery) -> None:
+    country = cq.data.split(":", 1)[1]
+    if country not in registry:
+        await cq.answer("Невідома країна", show_alert=True)
+        return
+    await db.set_country(cq.from_user.id, country)
+    await cq.answer(f"Країна: {COUNTRIES[country]['title']}")
+    text, kb = await settings_view(cq.from_user.id)
+    await cq.message.edit_text(text, reply_markup=kb)
+
+
+@router.callback_query(F.data.startswith("tg:"))
+async def cb_toggle_store(cq: CallbackQuery) -> None:
+    key = cq.data.split(":", 1)[1]
+    country, disabled = await user_settings(cq.from_user.id)
+    if key not in registry[country]:
+        await cq.answer("Цього магазину немає в твоїй країні", show_alert=True)
+        return
+    disabled ^= {key}
+    await db.set_disabled(cq.from_user.id, country, disabled)
+    text, kb = await settings_view(cq.from_user.id)
+    await cq.message.edit_text(text, reply_markup=kb)
+    await cq.answer(f"{titles[key]}: {'вимкнено ⬜' if key in disabled else 'увімкнено ✅'}")
 
 
 @router.callback_query(F.data == "all")
@@ -301,7 +402,11 @@ async def cb_all_category(cq: CallbackQuery) -> None:
     await cq.answer("Шукаю по всіх брендах…")
     if offset == 0:
         wait = await cq.message.answer(f"🔎 Збираю знижки: {type_name.lower()} ({section.lower()}) з усіх брендів…")
-    products, failed = await cache.discounted_all(section, type_idx)
+    stores = await user_stores(cq.from_user.id)
+    if not stores:
+        await cq.message.answer(NO_STORES_TEXT)
+        return
+    products, failed = await cache.discounted_all(stores, section, type_idx)
     if offset == 0:
         await wait.delete()
         note = f"\n⚠️ Не відповіли: {', '.join(failed)}" if failed else ""
@@ -310,7 +415,7 @@ async def cb_all_category(cq: CallbackQuery) -> None:
             return
         by_store: dict[str, int] = {}
         for p in products:
-            by_store[stores[p.store].title] = by_store.get(stores[p.store].title, 0) + 1
+            by_store[titles[p.store]] = by_store.get(titles[p.store], 0) + 1
         summary = ", ".join(f"{k}: {v}" for k, v in sorted(by_store.items(), key=lambda x: -x[1]))
         await cq.message.answer(f"🔥 <b>{type_name} · {section}</b>: {len(products)} речей зі знижкою\n"
                                 f"{summary}\nСпочатку найбільші знижки 👇{note}")
@@ -319,9 +424,9 @@ async def cb_all_category(cq: CallbackQuery) -> None:
 
 @router.callback_query(F.data.startswith("st:"))
 async def cb_store(cq: CallbackQuery) -> None:
-    store = stores.get(cq.data.split(":", 1)[1])
+    store = (await user_stores(cq.from_user.id)).get(cq.data.split(":", 1)[1])
     if not store:
-        await cq.answer("Невідомий магазин", show_alert=True)
+        await cq.answer("Цей магазин вимкнений або недоступний у твоїй країні", show_alert=True)
         return
     try:
         cats = await store.categories()
@@ -341,7 +446,10 @@ async def cb_store(cq: CallbackQuery) -> None:
 @router.callback_query(F.data.startswith("sec:"))
 async def cb_section(cq: CallbackQuery) -> None:
     _, key, idx = cq.data.split(":")
-    store = stores[key]
+    store = (await user_stores(cq.from_user.id)).get(key)
+    if not store:
+        await cq.answer("Цей магазин вимкнений або недоступний у твоїй країні", show_alert=True)
+        return
     cats = await store.categories()
     sections = list(dict.fromkeys(c.section for c in cats))
     section = sections[int(idx)]
@@ -358,7 +466,10 @@ async def cb_section(cq: CallbackQuery) -> None:
 async def cb_category(cq: CallbackQuery) -> None:
     _, key, cat_id, offset = cq.data.split(":")
     offset = int(offset)
-    store = stores[key]
+    store = (await user_stores(cq.from_user.id)).get(key)
+    if not store:
+        await cq.answer("Цей магазин вимкнений або недоступний у твоїй країні", show_alert=True)
+        return
     await cq.answer("Шукаю знижки…")
     try:
         products = await cache.discounted(store, cat_id)
@@ -415,13 +526,16 @@ async def main() -> None:
     db = DB(config.DB_PATH)
     await db.connect()
     client = make_client()
-    stores.update(build_stores(client, config.ZARA_LOCALE))
+    for country in COUNTRIES:
+        registry[country] = build_stores(client, country)
+        for key, st in registry[country].items():
+            titles.setdefault(key, st.title)
 
     bot = Bot(config.BOT_TOKEN, session=make_tg_session(), default=DefaultBotProperties(parse_mode="HTML"))
     dp = Dispatcher()
     dp.include_router(router)
 
-    watcher = asyncio.create_task(watch_loop(bot, db, stores, config.CHECK_INTERVAL_MIN))
+    watcher = asyncio.create_task(watch_loop(bot, db, any_stores(), config.CHECK_INTERVAL_MIN))
     try:
         await bot.delete_webhook(drop_pending_updates=True)
         await dp.start_polling(bot)

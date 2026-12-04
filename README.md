@@ -78,7 +78,7 @@ Variables: `BOT_TOKEN` → Settings → додати Volume з mount path `/app/
 |---|---|---|
 | `BOT_TOKEN` | — | токен від @BotFather (обов'язково) |
 | `CHECK_INTERVAL_MIN` | `30` | як часто перевіряти відстежувані речі |
-| `ZARA_LOCALE` | `ua/uk` | країна/мова Zara |
+| `DEFAULT_COUNTRY` | `ua` | країна для нових користувачів (`ua` або `at`); кожен може змінити її в ⚙️ Налаштуваннях |
 | `DB_PATH` | `data/bot.db` | файл бази |
 
 ## Як додати магазин

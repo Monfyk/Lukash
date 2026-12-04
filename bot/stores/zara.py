@@ -17,7 +17,8 @@ SECTIONS = {
 COLLECTION_NAMES = {"КОЛЕКЦІЯ", "COLLECTION", "KOLEKCJA", "KOLLEKTION"}
 # Категорії-«збірки», які не є типом одягу
 SKIP_WORDS = ("ПЕРЕГЛЯНУТИ ВСЕ", "VIEW ALL", "GIFT", "ВЕЧІРНЯ", "SKI ", "SUMMERY", "WINTER WARDROBE",
-              "БЕСТСЕЛЕРИ", "ZARA ATHLETICZ", "ПАРФУМИ")
+              "БЕСТСЕЛЕРИ", "ZARA ATHLETICZ", "ПАРФУМИ",
+              "BEST SELLERS", "PARTY", "PERFUME", "SEE ALL", "LINGERIE")
 
 CATEGORIES_TTL = 6 * 3600
 _CURRENCY_RE = re.compile(r'"currencyCode"\s*:\s*"([A-Z]{3})"')
