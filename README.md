@@ -31,6 +31,22 @@ python -m bot.main
 Боту потрібен сервер, що працює постійно (він сам опитує Telegram, вебхук не потрібен).
 База — один файл SQLite, тому потрібен **постійний диск** (volume), інакше відстеження зникнуть після перезапуску.
 
+### Безкоштовно — Oracle Cloud Always Free (рекомендовано)
+
+1. Зареєструйся на <https://www.oracle.com/cloud/free/>. Картку просять лише для перевірки, гроші не списуються,
+   якщо не переходиш на платний план.
+2. Create a VM instance → Image: **Ubuntu 24.04** → Shape: **VM.Standard.E2.1.Micro** (Always Free) або
+   **Ampere A1** (теж безкоштовно) → завантаж або збережи SSH-ключ → Create.
+3. Підключись до сервера (`ssh ubuntu@<IP>` або кнопка Cloud Shell → SSH) і виконай одну команду:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/monfyk/lukash/ccr-62b5db87-bci6e0/deploy/install.sh | sudo bash
+```
+
+Скрипт попросить токен бота, встановить усе потрібне і запустить бота як системний сервіс
+(сам стартує після перезавантаження і перезапускається після збоїв). Логи: `sudo journalctl -u salebot -f`.
+Оновлення коду: запусти ту саму команду ще раз.
+
 ### Варіант 1 — будь-який VPS (Hetzner, DigitalOcean, Contabo… від ~4 €/міс)
 
 ```bash
