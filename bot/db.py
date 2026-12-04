@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+import aiosqlite
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS tracked (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL,
+    store       TEXT    NOT NULL,
+    url         TEXT    NOT NULL,
+    name        TEXT    NOT NULL,
+    price       INTEGER NOT NULL,      -- остання побачена ціна
+    start_price INTEGER NOT NULL,      -- ціна на момент додавання
+    currency    TEXT    NOT NULL,
+    fails       INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, url)
+);
+"""
+
+
+@dataclass
+class Tracked:
+    id: int
+    user_id: int
+    store: str
+    url: str
+    name: str
+    price: int
+    start_price: int
+    currency: str
+    fails: int
+
+
+class DB:
+    def __init__(self, path: str):
+        self.path = path
+        self.conn: aiosqlite.Connection | None = None
+
+    async def connect(self) -> None:
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        self.conn = await aiosqlite.connect(self.path)
+        self.conn.row_factory = aiosqlite.Row
+        await self.conn.executescript(SCHEMA)
+        await self.conn.commit()
+
+    async def close(self) -> None:
+        if self.conn:
+            await self.conn.close()
+
+    @staticmethod
+    def _row(r) -> Tracked:
+        return Tracked(**{k: r[k] for k in Tracked.__dataclass_fields__})
+
+    async def add(self, user_id: int, store: str, url: str, name: str, price: int, currency: str) -> bool:
+        """Повертає False, якщо вже відстежується."""
+        cur = await self.conn.execute(
+            "INSERT OR IGNORE INTO tracked (user_id, store, url, name, price, start_price, currency) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user_id, store, url, name, price, price, currency),
+        )
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def list_for(self, user_id: int) -> list[Tracked]:
+        async with self.conn.execute("SELECT * FROM tracked WHERE user_id=? ORDER BY id", (user_id,)) as cur:
+            return [self._row(r) for r in await cur.fetchall()]
+
+    async def all(self) -> list[Tracked]:
+        async with self.conn.execute("SELECT * FROM tracked ORDER BY url") as cur:
+            return [self._row(r) for r in await cur.fetchall()]
+
+    async def delete(self, user_id: int, item_id: int) -> bool:
+        cur = await self.conn.execute("DELETE FROM tracked WHERE id=? AND user_id=?", (item_id, user_id))
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def delete_by_id(self, item_id: int) -> None:
+        await self.conn.execute("DELETE FROM tracked WHERE id=?", (item_id,))
+        await self.conn.commit()
+
+    async def update_price(self, item_id: int, price: int) -> None:
+        await self.conn.execute("UPDATE tracked SET price=?, fails=0 WHERE id=?", (price, item_id))
+        await self.conn.commit()
+
+    async def mark_fail(self, item_id: int) -> int:
+        await self.conn.execute("UPDATE tracked SET fails=fails+1 WHERE id=?", (item_id,))
+        await self.conn.commit()
+        async with self.conn.execute("SELECT fails FROM tracked WHERE id=?", (item_id,)) as cur:
+            row = await cur.fetchone()
+        return row["fails"] if row else 0

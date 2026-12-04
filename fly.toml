@@ -1,0 +1,18 @@
+# Деплой на Fly.io: див. README, розділ «Хостинг»
+app = "zara-sale-bot"           # заміни на унікальну назву
+primary_region = "waw"          # Варшава — найближче до України
+
+[build]
+
+[env]
+  DB_PATH = "/app/data/bot.db"
+  CHECK_INTERVAL_MIN = "30"
+  ZARA_LOCALE = "ua/uk"
+
+[mounts]
+  source = "bot_data"
+  destination = "/app/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
