@@ -26,7 +26,7 @@ from . import config
 from .categories import SECTIONS as ALL_SECTIONS
 from .categories import TYPES as ALL_TYPES
 from .categories import name_matches
-from .db import DB
+from .db import DB, PgDB, open_db
 from .stores import COUNTRIES, Product, Store, StoreError, build_stores, format_price, make_client, store_for_url
 from .watcher import watch_loop
 
@@ -63,7 +63,7 @@ HELP_TEXT = (
 # Спільний стан (заповнюється в main)
 registry: dict[str, dict[str, Store]] = {}  # країна -> {ключ магазину -> магазин}
 titles: dict[str, str] = {}                 # ключ магазину -> назва
-db: DB
+db: DB | PgDB
 
 
 async def user_settings(user_id: int) -> tuple[str, set[str]]:
@@ -517,13 +517,19 @@ def make_tg_session() -> AiohttpSession:
 
 
 
+async def health(_request):
+    from aiohttp import web
+
+    return web.Response(text="ok")
+
+
 async def main() -> None:
     global db
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if not config.BOT_TOKEN:
         raise SystemExit("Не задано BOT_TOKEN (дивись .env.example)")
 
-    db = DB(config.DB_PATH)
+    db = open_db(config.DATABASE_URL, config.DB_PATH)
     await db.connect()
     client = make_client()
     for country in COUNTRIES:
@@ -537,13 +543,38 @@ async def main() -> None:
 
     watcher = asyncio.create_task(watch_loop(bot, db, any_stores(), config.CHECK_INTERVAL_MIN))
     try:
-        await bot.delete_webhook(drop_pending_updates=True)
-        await dp.start_polling(bot)
+        if config.WEBHOOK_BASE:
+            await run_webhook(bot, dp)
+        else:
+            await bot.delete_webhook(drop_pending_updates=True)
+            await dp.start_polling(bot)
     finally:
         watcher.cancel()
         await client.aclose()
         await db.close()
         await bot.session.close()
+
+
+async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
+    """Режим вебхука: Telegram сам надсилає оновлення на сервер (потрібно для хостингів, що «засинають»)."""
+    from aiogram.webhook.aiohttp_server import SimpleRequestHandler
+    from aiohttp import web
+
+    secret = hashlib.sha256(config.BOT_TOKEN.encode()).hexdigest()[:32]
+    app = web.Application()
+    app.router.add_get("/", health)
+    app.router.add_get("/health", health)
+    SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=secret).register(app, path="/tg")
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", config.PORT).start()
+    await bot.set_webhook(f"{config.WEBHOOK_BASE}/tg", secret_token=secret, drop_pending_updates=False,
+                          allowed_updates=dp.resolve_used_update_types())
+    log.info("Webhook mode: %s/tg, port %s", config.WEBHOOK_BASE, config.PORT)
+    try:
+        await asyncio.Event().wait()
+    finally:
+        await runner.cleanup()
 
 
 if __name__ == "__main__":

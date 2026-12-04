@@ -31,7 +31,24 @@ python -m bot.main
 Боту потрібен сервер, що працює постійно (він сам опитує Telegram, вебхук не потрібен).
 База — один файл SQLite, тому потрібен **постійний диск** (volume), інакше відстеження зникнуть після перезапуску.
 
-### Безкоштовно — Oracle Cloud Always Free (рекомендовано)
+### Безкоштовно без сервера — Render + Neon + cron-job.org
+
+Картка не потрібна. Бот працює в режимі вебхука, а дані зберігає в безкоштовній базі Postgres.
+
+1. **База (Neon).** Зареєструйся на <https://neon.tech> → Create project (регіон *Frankfurt*) →
+   скопіюй *Connection string* (`postgresql://...`).
+2. **Бот (Render).** Зареєструйся на <https://render.com> через GitHub → **New → Blueprint** →
+   обери репозиторій `monfyk/lukash` (Render сам знайде `render.yaml`) → впиши:
+   - `BOT_TOKEN` — токен від @BotFather,
+   - `DATABASE_URL` — рядок з Neon.
+
+   Натисни **Apply**. Через 2–3 хвилини бот запрацює. Адресу вебхука бот бере з `RENDER_EXTERNAL_URL`
+   і реєструє в Telegram сам.
+3. **Щоб не засинав (cron-job.org).** Безкоштовний Render засинає після 15 хв без запитів.
+   Зареєструйся на <https://cron-job.org> → Create cronjob → URL `https://<твій-сервіс>.onrender.com/health`
+   → кожні **10 хвилин**. Безкоштовних 750 годин на місяць вистачає, щоб сервіс працював цілодобово.
+
+### Безкоштовно — Oracle Cloud Always Free
 
 1. Зареєструйся на <https://www.oracle.com/cloud/free/>. Картку просять лише для перевірки, гроші не списуються,
    якщо не переходиш на платний план.
@@ -79,7 +96,10 @@ Variables: `BOT_TOKEN` → Settings → додати Volume з mount path `/app/
 | `BOT_TOKEN` | — | токен від @BotFather (обов'язково) |
 | `CHECK_INTERVAL_MIN` | `30` | як часто перевіряти відстежувані речі |
 | `DEFAULT_COUNTRY` | `ua` | країна для нових користувачів (`ua` або `at`); кожен може змінити її в ⚙️ Налаштуваннях |
-| `DB_PATH` | `data/bot.db` | файл бази |
+| `DB_PATH` | `data/bot.db` | файл бази SQLite |
+| `DATABASE_URL` | — | Postgres (Neon, Supabase…). Якщо задано — використовується замість SQLite |
+| `WEBHOOK_BASE` | — | публічна адреса для режиму вебхука (на Render задається сама через `RENDER_EXTERNAL_URL`) |
+| `PORT` | `8080` | порт для режиму вебхука |
 
 ## Як додати магазин
 

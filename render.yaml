@@ -1,0 +1,22 @@
+# Render Blueprint: New → Blueprint → обрати цей репозиторій
+services:
+  - type: web
+    name: hamyak-sale-bot
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: ccr-62b5db87-bci6e0
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m bot.main
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: BOT_TOKEN
+        sync: false          # впишеш у дашборді Render
+      - key: DATABASE_URL
+        sync: false          # рядок підключення з Neon
+      - key: DEFAULT_COUNTRY
+        value: at
+      - key: CHECK_INTERVAL_MIN
+        value: "30"
