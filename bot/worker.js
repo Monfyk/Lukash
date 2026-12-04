@@ -135,6 +135,82 @@ async function trackSource(env, uid, text) {
 }
 
 // ---------------------------------------------------------------------------
+// Активації: Standard — 1 ПК, Pro — 2 ПК на один ключ
+// ---------------------------------------------------------------------------
+
+export const PC_LIMIT = { 1: 1, 2: 2 };
+let cachedVerifyKey = null;
+
+// Публічний ключ отримуємо з секретного (окремо зберігати не треба)
+async function verifyKey(env) {
+  if (cachedVerifyKey) return cachedVerifyKey;
+  const b64 = env.SIGNING_KEY.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const priv = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const { kty, crv, x, y } = await crypto.subtle.exportKey("jwk", priv);
+  cachedVerifyKey = await crypto.subtle.importKey("jwk", { kty, crv, x, y }, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+  return cachedVerifyKey;
+}
+
+// Ключ -> { tier, serial } або null (так само, як src/license.cpp)
+export async function parseLicenseKey(env, text) {
+  const vals = [];
+  for (let c of String(text || "").toUpperCase()) {
+    if ("- \t\r\n".includes(c)) continue;
+    if (c === "O") c = "0";
+    if (c === "I" || c === "L") c = "1";
+    const v = ALPHABET.indexOf(c);
+    if (v < 0) return null;
+    vals.push(v);
+  }
+  if (vals.length !== Math.ceil((70 * 8) / 5)) return null;
+  const raw = new Uint8Array(70);
+  let bit = 0;
+  for (const v of vals)
+    for (let b = 4; b >= 0; --b, ++bit) if (bit < 560 && (v >> b) & 1) raw[bit >> 3] |= 0x80 >> (bit & 7);
+  const payload = raw.slice(0, 6);
+  if (payload[0] !== 1 || !PC_LIMIT[payload[1]]) return null;
+  const prefix = new TextEncoder().encode(MSG_PREFIX);
+  const msg = new Uint8Array(prefix.length + 6);
+  msg.set(prefix);
+  msg.set(payload, prefix.length);
+  const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, await verifyKey(env), raw.slice(6), msg);
+  if (!ok) return null;
+  return { tier: payload[1], serial: new DataView(payload.buffer).getUint32(2, true) };
+}
+
+// Запит програми: { action: "activate" | "release", key, hwid }
+async function licenseApi(env, body) {
+  const lk = await parseLicenseKey(env, body.key);
+  if (!lk) return { ok: false, code: "invalid" };
+  const hwid = String(body.hwid || "");
+  if (!/^[0-9a-f]{32}$/.test(hwid)) return { ok: false, code: "bad_request" };
+  const id = `act:${lk.serial}`;
+  const rec = await getJson(env, id, { tier: lk.tier, pcs: [], revoked: false });
+  if (body.action === "release") {
+    rec.pcs = rec.pcs.filter((p) => p.h !== hwid);
+    await putJson(env, id, rec);
+    return { ok: true };
+  }
+  if (rec.revoked) return { ok: false, code: "revoked" };
+  const limit = PC_LIMIT[lk.tier];
+  const now = new Date().toISOString();
+  const pc = rec.pcs.find((p) => p.h === hwid);
+  if (pc) pc.seen = now;
+  else if (rec.pcs.length < limit) rec.pcs.push({ h: hwid, first: now, seen: now });
+  else return { ok: false, code: "limit", limit };
+  await putJson(env, id, rec);
+  return { ok: true, tier: lk.tier, limit };
+}
+
+// Адмін: ключ або номер (#12345) -> номер
+async function serialFromArg(env, arg) {
+  if (/^#?\d+$/.test(arg || "")) return Number(String(arg).replace("#", ""));
+  const lk = await parseLicenseKey(env, arg);
+  return lk ? lk.serial : null;
+}
+
+// ---------------------------------------------------------------------------
 // Тексти (українська, англійська, німецька, російська)
 // ---------------------------------------------------------------------------
 
@@ -161,7 +237,7 @@ export const T = {
 🎁 7 днів Pro безкоштовно · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Умови покупки</b>
 
-• Ти купуєш ліцензію KairoBoost для особистого використання. Ключ — для одного користувача.
+• Ти купуєш ліцензію KairoBoost для особистого використання. Standard працює на 1 ПК, Pro — на 2 ПК. Щоб перенести ключ на інший ПК, натисни на старому «Деактивувати на цьому ПК» або напиши в /paysupport.
 • Програма змінює лише налаштування Windows; усі зміни можна відкотити кнопкою «Відкотити все».
 • Результат залежить від твого ПК і мережі; конкретний приріст FPS чи пінгу не гарантується.
 • Повернення: протягом 14 днів, якщо програма не працює на твоєму ПК — напиши в /paysupport.
@@ -211,7 +287,7 @@ export const T = {
 🎁 7-day free Pro trial · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Terms of purchase</b>
 
-• You buy a KairoBoost license for personal use. One key per user.
+• You buy a KairoBoost license for personal use. Standard works on 1 PC, Pro on 2 PCs. To move your key to another PC, press "Deactivate on this PC" on the old one or write to /paysupport.
 • The app only changes Windows settings; every change can be undone with "Revert all".
 • Results depend on your PC and network; no specific FPS or ping gain is guaranteed.
 • Refunds: within 14 days if the app doesn't work on your PC — write to /paysupport.
@@ -261,7 +337,7 @@ export const T = {
 🎁 7 Tage Pro gratis · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Kaufbedingungen</b>
 
-• Du kaufst eine KairoBoost-Lizenz zur persönlichen Nutzung. Ein Schlüssel pro Nutzer.
+• Du kaufst eine KairoBoost-Lizenz zur persönlichen Nutzung. Standard läuft auf 1 PC, Pro auf 2 PCs. Um den Schlüssel auf einen anderen PC zu übertragen, drück auf dem alten „Auf diesem PC deaktivieren“ oder schreib an /paysupport.
 • Die App ändert nur Windows-Einstellungen; jede Änderung lässt sich mit „Alles zurücksetzen“ rückgängig machen.
 • Das Ergebnis hängt von deinem PC und Netzwerk ab; ein bestimmter FPS- oder Ping-Gewinn wird nicht garantiert.
 • Rückerstattung: innerhalb von 14 Tagen, wenn die App auf deinem PC nicht funktioniert — schreib an /paysupport.
@@ -311,7 +387,7 @@ export const T = {
 🎁 7 дней Pro бесплатно · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Условия покупки</b>
 
-• Ты покупаешь лицензию KairoBoost для личного использования. Один ключ — для одного пользователя.
+• Ты покупаешь лицензию KairoBoost для личного использования. Standard работает на 1 ПК, Pro — на 2 ПК. Чтобы перенести ключ на другой ПК, нажми на старом «Деактивировать на этом ПК» или напиши в /paysupport.
 • Программа меняет только настройки Windows; все изменения можно откатить кнопкой «Откатить всё».
 • Результат зависит от твоего ПК и сети; конкретный прирост FPS или пинга не гарантируется.
 • Возврат: в течение 14 дней, если программа не работает на твоём ПК — напиши в /paysupport.
@@ -471,6 +547,24 @@ async function adminCommand(env, msg, text) {
         sourcesText(await getJson(env, "sources", {})),
     );
   }
+  if (["/keyinfo", "/revoke", "/unrevoke", "/resetpcs"].includes(cmd)) {
+    const serial = await serialFromArg(env, a1);
+    if (serial === null) return send(env, chatId, "Вкажи ключ або його номер, наприклад:\n<code>" + cmd + " #61697964</code>");
+    const id = `act:${serial}`;
+    const rec = await getJson(env, id, null);
+    if (cmd === "/keyinfo") {
+      if (!rec) return send(env, chatId, `Ключ #${serial} ще ніде не активовано.`);
+      const pcs = rec.pcs.map((p, i) => `${i + 1}. ПК ${p.h.slice(0, 8)}… з ${p.first.slice(0, 10)}, востаннє ${p.seen.slice(0, 10)}`);
+      return send(env, chatId, `🔑 Ключ #${serial} (${TIER_NAME[rec.tier] || "?"})${rec.revoked ? " — ЗАБЛОКОВАНО" : ""}\nПК: ${rec.pcs.length} з ${PC_LIMIT[rec.tier] || "?"}\n${pcs.join("\n")}`);
+    }
+    const r = rec || { tier: 0, pcs: [], revoked: false };
+    if (cmd === "/revoke") r.revoked = true;
+    if (cmd === "/unrevoke") r.revoked = false;
+    if (cmd === "/resetpcs") r.pcs = [];
+    await putJson(env, id, r);
+    const done = { "/revoke": "заблоковано — програма вимкне його при наступній перевірці", "/unrevoke": "розблоковано", "/resetpcs": "відв'язано від усіх ПК — його можна активувати заново" };
+    return send(env, chatId, `✅ Ключ #${serial} ${done[cmd]}.`);
+  }
   if (cmd === "/give" && a1 && TIER[a2]) {
     const { key } = await makeLicenseKey(env, TIER[a2]);
     await addPurchase(env, a1, { tier: TIER[a2], kind: "gift", key, stars: 0, date: new Date().toISOString() });
@@ -499,6 +593,7 @@ async function adminCommand(env, msg, text) {
       env,
       chatId,
       "Команди адміністратора:\n/stats — статистика\n/give ID std|pro — подарувати ключ\n/refund ID_ПЛАТЕЖУ — повернути зірки\n" +
+        "/keyinfo КЛЮЧ або #номер — на яких ПК активовано\n/resetpcs КЛЮЧ — відв'язати від усіх ПК\n/revoke КЛЮЧ — заблокувати (злитий ключ)\n/unrevoke КЛЮЧ — розблокувати\n" +
         "Надішли файл KairoBoostPro.exe з підписом /setfile — і бот видаватиме його покупцям.",
     );
   return null;
@@ -648,6 +743,16 @@ export default {
       return new Response(hook.ok ? "Готово: бот підключено ✅" : "Помилка: " + JSON.stringify(hook), {
         headers: { "content-type": "text/plain; charset=utf-8" },
       });
+    }
+
+    if (url.pathname === "/api/license" && request.method === "POST") {
+      let res;
+      try {
+        res = await licenseApi(env, await request.json());
+      } catch (e) {
+        res = { ok: false, code: "error" };
+      }
+      return new Response(JSON.stringify(res), { headers: { "content-type": "application/json" } });
     }
 
     if (url.pathname === "/webhook" && request.method === "POST") {

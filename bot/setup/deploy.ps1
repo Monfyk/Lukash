@@ -128,8 +128,27 @@ if (-not $exe) {
     Write-Host "KairoBoostPro.exe не знайдено — надішли його боту вручну з підписом /setfile." -ForegroundColor Yellow
 } else {
     Write-Host ("Файл: " + $exe.FullName)
+    # Вписуємо адресу бота в програму: через неї програма перевіряє, на скількох ПК активовано ключ
+    # (Standard — 1 ПК, Pro — 2). Оригінальний exe не змінюємо — готуємо копію.
+    $sendPath = $exe.FullName
+    $bytes = [IO.File]::ReadAllBytes($exe.FullName)
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
+    $pos = $text.IndexOf("@@KAIROBOOST-LICENSE-URL@@")
+    if ($pos -ge 0) {
+        $urlBytes = [Text.Encoding]::ASCII.GetBytes($workerUrl)
+        if ($urlBytes.Length -gt 250) { Fail "Задовга адреса бота: $workerUrl" }
+        for ($i = 0; $i -lt 255; $i++) { $bytes[$pos + $i] = 0 }
+        [Array]::Copy($urlBytes, 0, $bytes, $pos, $urlBytes.Length)
+        $sendDir = Join-Path $env:TEMP "kairoboost-upload"
+        New-Item -ItemType Directory -Force -Path $sendDir | Out-Null
+        $sendPath = Join-Path $sendDir "KairoBoostPro.exe"
+        [IO.File]::WriteAllBytes($sendPath, $bytes)
+        Write-Host "Адресу бота вписано в програму ✅"
+    } elseif (-not $text.Contains($workerUrl)) {
+        Write-Host "Увага: у цьому exe немає місця для адреси бота — ключі не матимуть обмеження на кількість ПК." -ForegroundColor Yellow
+    }
     # Надсилаємо файл у твій чат з ботом — Telegram зберігає його і дає ідентифікатор для повторної видачі
-    $resp = & curl.exe -s -F "chat_id=$adminId" -F "document=@$($exe.FullName)" -F "caption=KairoBoostPro.exe — цей файл бот видає покупцям" "https://api.telegram.org/bot$botToken/sendDocument"
+    $resp = & curl.exe -s -F "chat_id=$adminId" -F "document=@$sendPath" -F "caption=KairoBoostPro.exe — цей файл бот видає покупцям" "https://api.telegram.org/bot$botToken/sendDocument"
     $j = $null
     try { $j = $resp | ConvertFrom-Json } catch {}
     if (-not $j -or -not $j.ok) {

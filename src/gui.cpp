@@ -341,6 +341,9 @@ struct App {
     std::string licMsg;  // український текст (ключ перекладу), перекладається при показі
     bool licMsgOk = false;
     std::string licMsgTier;
+    std::mutex licMutex;               // licMsg* змінюються й з фонових потоків
+    std::atomic<bool> licBusy{false};  // йде перевірка ключа на сервері
+    std::atomic<bool> licChanged{false};
     bool closeToTray = true;     // хрестик ховає програму в трей
     bool trayHintShown = false;
 
@@ -2375,27 +2378,46 @@ static void LicenseSection(App& a) {
     bool enter = ImGui::InputTextWithHint("##key", TR("Встав ключ ліцензії (XXXXXXXX-XXXXXXXX-…)"), a.licKey, sizeof(a.licKey),
                                           ImGuiInputTextFlags_EnterReturnsTrue);
     ImGui::SameLine();
-    if (AccentButton(TR("Активувати"), ImVec2(-1, 0), kFortnite) || enter) {
-        std::string err;
-        if (lic::Activate(a.licKey, err)) {
-            lic::Status ns = lic::Get();
-            lb::Log(TR("[OK] Ліцензію активовано: KairoBoost %s"), lic::TierName(ns.keyTier));
-            a.licMsg = "Активовано: KairoBoost ";
-            a.licMsgTier = lic::TierName(ns.keyTier);
-            a.licMsgOk = true;
-            a.licKey[0] = 0;
-            a.tweakStateTime = -1e9;
-        } else {
-            a.licMsg = err;
-            a.licMsgTier.clear();
-            a.licMsgOk = false;
-        }
+    bool busy = a.licBusy;
+    ImGui::BeginDisabled(busy);
+    if ((AccentButton(busy ? TR("Перевіряю...") : TR("Активувати"), ImVec2(-1, 0), kFortnite) || enter) && !busy && a.licKey[0]) {
+        a.licBusy = true;
+        std::string key = a.licKey;
+        // Перевірка на сервері може тривати кілька секунд — не блокуємо вікно
+        std::thread([&a, key] {
+            std::string err;
+            bool ok = lic::Activate(key, err);
+            {
+                std::lock_guard<std::mutex> l(a.licMutex);
+                if (ok) {
+                    lic::Status ns = lic::Get();
+                    lb::Log(TR("[OK] Ліцензію активовано: KairoBoost %s"), lic::TierName(ns.keyTier));
+                    a.licMsg = "Активовано: KairoBoost ";
+                    a.licMsgTier = lic::TierName(ns.keyTier);
+                } else {
+                    a.licMsg = err;
+                    a.licMsgTier.clear();
+                }
+                a.licMsgOk = ok;
+            }
+            a.licChanged = ok;
+            a.licBusy = false;
+        }).detach();
     }
-    if (!a.licMsg.empty())
-        ImGui::TextColored(a.licMsgOk ? kGood : kBad, "%s%s", TR(a.licMsg.c_str()), a.licMsgTier.c_str());
-    if (ls.keyTier != lic::None) {
+    ImGui::EndDisabled();
+    if (a.licChanged.exchange(false)) {
+        a.licKey[0] = 0;
+        a.tweakStateTime = -1e9;
+    }
+    {
+        std::lock_guard<std::mutex> l(a.licMutex);
+        if (!a.licMsg.empty())
+            ImGui::TextColored(a.licMsgOk ? kGood : kBad, "%s%s", TR(a.licMsg.c_str()), a.licMsgTier.c_str());
+    }
+    if (ls.keyTier != lic::None && !busy) {
         if (ImGui::SmallButton(TR("Деактивувати на цьому ПК"))) {
             lic::Deactivate();
+            std::lock_guard<std::mutex> l(a.licMutex);
             a.licMsg = "Ключ видалено з цього ПК";
             a.licMsgTier.clear();
             a.licMsgOk = true;
@@ -3127,6 +3149,17 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR cmdLine, int) {
     ApplyLook(app);
 #if KB_IS_SALE
     ApplyGame(app, app.gameId, false);
+    // Раз на кілька днів перевіряємо ключ на сервері (у фоні; без інтернету — нічого не робимо)
+    std::thread([&app] {
+        if (const char* why = lic::PeriodicCheck()) {
+            lb::Log("[!] %s", TR(why));
+            std::lock_guard<std::mutex> l(app.licMutex);
+            app.licMsg = why;
+            app.licMsgTier.clear();
+            app.licMsgOk = false;
+            app.licChanged = true;
+        }
+    }).detach();
 #endif
     fn::SetManualDir(app.fnDir);
     {
