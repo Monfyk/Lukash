@@ -1,0 +1,73 @@
+KairoBoost — bot profile texts
+The worker sets these automatically during setup. Copy them to BotFather only if you want to set them by hand.
+
+Name: KairoBoost — Game Optimizer
+Picture: avatar.png (BotFather → Edit Botpic)
+
+==================== English ====================
+
+About (max 120):
+More FPS, lower input lag, steadier ping — Windows tuned for gaming in one click. Key right after payment ⭐
+
+Description (max 512):
+KairoBoost tunes Windows for gaming in one click.
+
+🖥 Full monitor refresh rate (144/240 Hz instead of 60)
+⚡ Lower input lag: 0.5 ms timer, game priority
+📈 Smoother FPS, no stutters from background apps
+📶 Steadier ping: game packets go first
+🧠 Pro: an advisor finds what costs you FPS on your PC
+🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game
+
+Pay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.
+
+==================== Українська ====================
+
+About (max 120):
+Більше FPS, менша затримка, стабільніший пінг — Windows під ігри в один клік. Ключ одразу після оплати ⭐
+
+Description (max 512):
+KairoBoost налаштовує Windows під ігри в один клік.
+
+🖥 Повна частота монітора (144/240 Гц замість 60)
+⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри
+📈 Рівніший FPS без фризів від фонових програм
+📶 Стабільніший пінг: пакети гри — першими
+🧠 Pro: порадник знаходить, що ріже FPS саме на твоєму ПК
+🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра
+
+Оплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.
+
+==================== Deutsch ====================
+
+About (max 120):
+Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem Klick. Schlüssel sofort ⭐
+
+Description (max 512):
+KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.
+
+🖥 Volle Bildwiederholrate (144/240 Hz statt 60)
+⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität
+📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps
+📶 Stabilerer Ping: Spielpakete zuerst
+🧠 Pro: ein Berater findet, was dich auf deinem PC FPS kostet
+🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel
+
+Bezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.
+
+==================== Русский ====================
+
+About (max 120):
+Больше FPS, меньше задержка, стабильнее пинг — Windows под игры в один клик. Ключ сразу после оплаты ⭐
+
+Description (max 512):
+KairoBoost настраивает Windows под игры в один клик.
+
+🖥 Полная частота монитора (144/240 Гц вместо 60)
+⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры
+📈 Ровнее FPS без фризов от фоновых программ
+📶 Стабильнее пинг: пакеты игры — первыми
+🧠 Pro: советник находит, что режет FPS именно на твоём ПК
+🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра
+
+Оплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.

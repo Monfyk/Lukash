@@ -112,34 +112,54 @@ async function addPurchase(env, uid, rec) {
   st[rec.kind] = (st[rec.kind] || 0) + 1;
   st.stars += rec.stars || 0;
   await putJson(env, "stats", st);
+  // Звідки прийшов покупець (посилання t.me/бот?start=джерело)
+  const src = await env.DB.get(`src:${uid}`);
+  if (src && rec.kind !== "gift") {
+    const ss = await getJson(env, "sources", {});
+    const e = (ss[src] = ss[src] || { users: 0, sales: 0, stars: 0 });
+    e.sales += 1;
+    e.stars += rec.stars || 0;
+    await putJson(env, "sources", ss);
+  }
+}
+
+// Перший /start з міткою джерела: запам'ятовуємо, звідки прийшла людина
+async function trackSource(env, uid, text) {
+  const m = text.match(/^\/start\s+([A-Za-z0-9_-]{1,32})$/);
+  if (!m || (await env.DB.get(`src:${uid}`))) return;
+  await env.DB.put(`src:${uid}`, m[1]);
+  const ss = await getJson(env, "sources", {});
+  const e = (ss[m[1]] = ss[m[1]] || { users: 0, sales: 0, stars: 0 });
+  e.users += 1;
+  await putJson(env, "sources", ss);
 }
 
 // ---------------------------------------------------------------------------
-// Тексти (українська, англійська, німецька)
+// Тексти (українська, англійська, німецька, російська)
 // ---------------------------------------------------------------------------
 
-const LANGS = { uk: "🇺🇦 Українська", en: "🇬🇧 English", de: "🇩🇪 Deutsch" };
+const LANGS = { uk: "🇺🇦 Українська", en: "🇬🇧 English", de: "🇩🇪 Deutsch", ru: "🇷🇺 Русский" };
 
-const T = {
+export const T = {
   uk: {
-    about: `<b>KairoBoost</b> — оптимізатор Windows для ігор 🎮
+    about: `<b>KairoBoost</b> — вичавлює з твого ПК максимум для ігор 🎮
 
-Чесно: менша затримка вводу, стабільніший FPS і пріоритет для гри — без «чарівних -50 пінгу».
+🖥 <b>Монітор на повну.</b> Windows часто тримає 144/240 Гц монітор на 60 Гц — KairoBoost це помічає і вмикає максимальну частоту.
+⚡ <b>Менша затримка вводу.</b> Точний таймер 0.5 мс, високий пріоритет гри, ядра процесора без «сну» — клік швидше доходить до гри.
+📈 <b>Рівніший FPS.</b> Менше фризів і просідань: фонові програми й Windows не забирають ресурси під час гри.
+📶 <b>Стабільніший пінг.</b> Пакети гри йдуть першими (QoS), мережева карта не засинає, Windows не гальмує мережу.
+🎯 <b>БУСТ в один клік.</b> Натиснув — програма дочекається гри й увімкне все сама.
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — або будь-яка своя гра.
 
-<b>Standard</b>
-• БУСТ одним кліком: Timer Resolution, пріоритет гри, режим гри
-• Вибір гри: Fortnite, CS2, VALORANT, LoL, Apex, CoD, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals та будь-яка своя
-• 25+ твіків Windows з відкатом одним кліком
-• Теми, автозапуск, трей
+<b>Pro</b> — ще й:
+🧠 <b>Порадник під твій ПК.</b> Знаходить, що реально ріже FPS: вимкнений XMP (до +15% FPS), гра на вбудованій відеокарті, одна планка пам'яті, Wi-Fi замість кабелю — і пояснює, що зробити.
+🧹 Очистка ОЗУ на старті гри
+🌐 Найшвидший DNS і тест пінгу до серверів
+🎮 Налаштування Fortnite для макс. FPS і пінг до регіонів
 
-<b>Pro</b> — усе зі Standard, а також
-• Порадник: аналізує твій ПК і пояснює, що вмикати
-• Очистка ОЗУ (автоматично при старті гри)
-• Вибір найшвидшого DNS, тест мережі
-• Налаштування Fortnite (FPS, графіка) і пінг до регіонів
-
-Перші 7 днів після встановлення — пробний Pro безкоштовно.
-Windows 10/11 · не чіпає файли й пам'ять гри.`,
+🔒 Безпечно для акаунта: не чіпає файли й пам'ять гри — лише налаштування Windows.
+🪶 Під час гри сама майже не бере ресурсів.
+🎁 7 днів Pro безкоштовно · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Умови покупки</b>
 
 • Ти купуєш ліцензію KairoBoost для особистого використання. Ключ — для одного користувача.
@@ -152,8 +172,8 @@ Windows 10/11 · не чіпає файли й пам'ять гри.`,
     btnAbout: "ℹ️ Що вміє", btnKeys: "🔑 Мої ключі", btnDownload: "📥 Завантажити програму", btnSupport: "💬 Підтримка",
     btnLang: "🌐 Мова",
     titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Оновлення до KairoBoost Pro",
-    descStd: "Ліцензія Standard: БУСТ, вибір гри, усі твіки Windows.",
-    descPro: "Ліцензія Pro: усе зі Standard + порадник, очистка ОЗУ, DNS, тест мережі, налаштування Fortnite.",
+    descStd: "Standard: БУСТ в один клік, повна частота монітора, менша затримка вводу, твіки Windows для будь-якої гри.",
+    descPro: "Pro: усе зі Standard + порадник під твій ПК, очистка ОЗУ, найшвидший DNS, тест пінгу, налаштування Fortnite.",
     alreadyPro: "У тебе вже є Pro 💎", upOnlyStd: "Оновлення до Pro — для власників Standard.",
     alreadyHave: "У тебе вже є ця ліцензія — /mykeys",
     priceChanged: "Ціна змінилась — відкрий меню /start і спробуй ще раз.",
@@ -169,29 +189,28 @@ Windows 10/11 · не чіпає файли й пам'ять гри.`,
     refunded: "Зірки повернено. Шкода, що не підійшло 🙏",
     cmdStart: "Головне меню", cmdBuy: "Купити ліцензію", cmdKeys: "Мої ключі", cmdTerms: "Умови покупки",
     cmdSupport: "Підтримка", cmdLang: "Мова",
-    shortDesc: "KairoBoost — оптимізатор Windows для ігор. Ключ одразу після оплати ⭐",
-    desc: "Менша затримка вводу, стабільніший FPS і пріоритет для гри. Оплата зірками Telegram, ключ і програма — одразу в чат.",
+    shortDesc: "Більше FPS, менша затримка, стабільніший пінг — Windows під ігри в один клік. Ключ одразу після оплати ⭐",
+    desc: "KairoBoost налаштовує Windows під ігри в один клік.\n\n🖥 Повна частота монітора (144/240 Гц замість 60)\n⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри\n📈 Рівніший FPS без фризів від фонових програм\n📶 Стабільніший пінг: пакети гри — першими\n🧠 Pro: порадник знаходить, що ріже FPS саме на твоєму ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра\n\nОплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.",
   },
   en: {
-    about: `<b>KairoBoost</b> — a Windows optimizer for games 🎮
+    about: `<b>KairoBoost</b> — squeezes the most out of your PC for gaming 🎮
 
-Honest results: lower input lag, steadier FPS and priority for your game — no "magic -50 ping".
+🖥 <b>Your monitor at full speed.</b> Windows often leaves a 144/240 Hz monitor running at 60 Hz — KairoBoost spots it and switches to the maximum refresh rate.
+⚡ <b>Lower input lag.</b> A precise 0.5 ms timer, high game priority, CPU cores that never "sleep" — your click reaches the game faster.
+📈 <b>Smoother FPS.</b> Fewer stutters and drops: background apps and Windows don't steal resources while you play.
+📶 <b>Steadier ping.</b> Game packets go first (QoS), the network card never dozes off, Windows doesn't throttle the network.
+🎯 <b>One-click BOOST.</b> Press it — the app waits for your game and turns everything on by itself.
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — or any other game.
 
-<b>Standard</b>
-• One-click BOOST: Timer Resolution, game priority, game mode
-• Pick your game: Fortnite, CS2, VALORANT, LoL, Apex, CoD, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals or any other
-• 25+ Windows tweaks, each undone with one click
-• Themes, start with Windows, tray
+<b>Pro</b> adds:
+🧠 <b>An advisor for your PC.</b> Finds what really costs you FPS: XMP turned off (up to +15% FPS), the game running on the integrated GPU, a single RAM stick, Wi-Fi instead of a cable — and tells you what to do.
+🧹 RAM cleanup when the game starts
+🌐 Fastest DNS and ping test to game servers
+🎮 Fortnite settings for max FPS and region ping
 
-<b>Pro</b> — everything in Standard, plus
-• Advisor: analyzes your PC and explains what to enable
-• RAM cleaner (automatic on game start)
-• Fastest DNS picker, network test
-• Fortnite settings (FPS, graphics) and region ping
-
-7-day free Pro trial after installing.
-Windows 10/11 · never touches game files or memory.
-App language: Ukrainian for now — English and German are coming in an update.`,
+🔒 Safe for your account: never touches game files or memory — only Windows settings.
+🪶 Uses almost no resources itself while you play.
+🎁 7-day free Pro trial · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Terms of purchase</b>
 
 • You buy a KairoBoost license for personal use. One key per user.
@@ -204,8 +223,8 @@ App language: Ukrainian for now — English and German are coming in an update.`
     btnAbout: "ℹ️ Features", btnKeys: "🔑 My keys", btnDownload: "📥 Download the app", btnSupport: "💬 Support",
     btnLang: "🌐 Language",
     titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Upgrade to KairoBoost Pro",
-    descStd: "Standard license: BOOST, game picker, all Windows tweaks.",
-    descPro: "Pro license: everything in Standard + advisor, RAM cleaner, DNS, network test, Fortnite settings.",
+    descStd: "Standard: one-click BOOST, full monitor refresh rate, lower input lag, Windows tweaks for any game.",
+    descPro: "Pro: everything in Standard + PC advisor, RAM cleanup, fastest DNS, ping test, Fortnite settings.",
     alreadyPro: "You already have Pro 💎", upOnlyStd: "The Pro upgrade is for Standard owners.",
     alreadyHave: "You already own this license — /mykeys",
     priceChanged: "The price has changed — open /start and try again.",
@@ -221,29 +240,28 @@ App language: Ukrainian for now — English and German are coming in an update.`
     refunded: "Your Stars have been refunded. Sorry it didn't work out 🙏",
     cmdStart: "Main menu", cmdBuy: "Buy a license", cmdKeys: "My keys", cmdTerms: "Terms of purchase",
     cmdSupport: "Support", cmdLang: "Language",
-    shortDesc: "Windows optimizer for gamers: lower input lag, steadier FPS. Pay with Stars ⭐ and get your key instantly.",
-    desc: "KairoBoost — an honest Windows optimizer for games.\n\n⚡ One-click BOOST: Timer Resolution, game priority, game mode\n🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL and more\n🛠 25+ Windows tweaks — undo any of them in one click\n💎 Pro: PC advisor, RAM cleaner, fastest DNS, network test\n\nPay with Telegram Stars — your license key and the app arrive right here. 7-day free Pro trial.\nNo fake \"-50 ping\" promises. Never touches game files or memory.",
+    shortDesc: "More FPS, lower input lag, steadier ping — Windows tuned for gaming in one click. Key right after payment ⭐",
+    desc: "KairoBoost tunes Windows for gaming in one click.\n\n🖥 Full monitor refresh rate (144/240 Hz instead of 60)\n⚡ Lower input lag: 0.5 ms timer, game priority\n📈 Smoother FPS, no stutters from background apps\n📶 Steadier ping: game packets go first\n🧠 Pro: an advisor finds what costs you FPS on your PC\n🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game\n\nPay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.",
   },
   de: {
-    about: `<b>KairoBoost</b> — ein Windows-Optimierer für Spiele 🎮
+    about: `<b>KairoBoost</b> — holt das Maximum aus deinem PC fürs Gaming 🎮
 
-Ehrlich: weniger Input-Lag, stabilere FPS und Priorität für dein Spiel — ohne „magische -50 Ping“.
+🖥 <b>Monitor mit voller Hz-Zahl.</b> Windows lässt einen 144/240-Hz-Monitor oft auf 60 Hz laufen — KairoBoost erkennt das und stellt die maximale Bildwiederholrate ein.
+⚡ <b>Weniger Input-Lag.</b> Präziser 0,5-ms-Timer, hohe Spielpriorität, CPU-Kerne ohne „Schlafmodus“ — dein Klick kommt schneller im Spiel an.
+📈 <b>Gleichmäßigere FPS.</b> Weniger Ruckler und Einbrüche: Hintergrund-Apps und Windows klauen beim Spielen keine Ressourcen.
+📶 <b>Stabilerer Ping.</b> Spielpakete haben Vorrang (QoS), die Netzwerkkarte schläft nicht ein, Windows drosselt das Netzwerk nicht.
+🎯 <b>BOOST mit einem Klick.</b> Drücken — die App wartet auf dein Spiel und schaltet alles selbst ein.
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — oder jedes andere Spiel.
 
-<b>Standard</b>
-• BOOST mit einem Klick: Timer Resolution, Spielpriorität, Spielmodus
-• Spielauswahl: Fortnite, CS2, VALORANT, LoL, Apex, CoD, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals oder ein beliebiges eigenes
-• 25+ Windows-Tweaks, jeder mit einem Klick rückgängig zu machen
-• Designs, Autostart, Infobereich
+<b>Pro</b> zusätzlich:
+🧠 <b>Ein Berater für deinen PC.</b> Findet, was dich wirklich FPS kostet: XMP aus (bis zu +15% FPS), Spiel auf der integrierten Grafik, nur ein RAM-Modul, WLAN statt Kabel — und sagt dir, was zu tun ist.
+🧹 RAM-Bereinigung beim Spielstart
+🌐 Schnellster DNS und Ping-Test zu Spielservern
+🎮 Fortnite-Einstellungen für max. FPS und Region-Ping
 
-<b>Pro</b> — alles aus Standard, dazu
-• Berater: analysiert deinen PC und erklärt, was du aktivieren solltest
-• RAM-Bereinigung (automatisch beim Spielstart)
-• Schnellsten DNS wählen, Netzwerktest
-• Fortnite-Einstellungen (FPS, Grafik) und Region-Ping
-
-7 Tage Pro kostenlos testen nach der Installation.
-Windows 10/11 · verändert keine Spieldateien und keinen Spielspeicher.
-Sprache der App: vorerst Ukrainisch — Englisch und Deutsch kommen mit einem Update.`,
+🔒 Sicher für deinen Account: verändert keine Spieldateien und keinen Spielspeicher — nur Windows-Einstellungen.
+🪶 Braucht beim Spielen selbst fast keine Ressourcen.
+🎁 7 Tage Pro gratis · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
     terms: `<b>Kaufbedingungen</b>
 
 • Du kaufst eine KairoBoost-Lizenz zur persönlichen Nutzung. Ein Schlüssel pro Nutzer.
@@ -256,8 +274,8 @@ Sprache der App: vorerst Ukrainisch — Englisch und Deutsch kommen mit einem Up
     btnAbout: "ℹ️ Funktionen", btnKeys: "🔑 Meine Schlüssel", btnDownload: "📥 App herunterladen", btnSupport: "💬 Support",
     btnLang: "🌐 Sprache",
     titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Upgrade auf KairoBoost Pro",
-    descStd: "Standard-Lizenz: BOOST, Spielauswahl, alle Windows-Tweaks.",
-    descPro: "Pro-Lizenz: alles aus Standard + Berater, RAM-Bereinigung, DNS, Netzwerktest, Fortnite-Einstellungen.",
+    descStd: "Standard: BOOST mit einem Klick, volle Monitor-Hz, weniger Input-Lag, Windows-Tweaks für jedes Spiel.",
+    descPro: "Pro: alles aus Standard + PC-Berater, RAM-Bereinigung, schnellster DNS, Ping-Test, Fortnite-Einstellungen.",
     alreadyPro: "Du hast bereits Pro 💎", upOnlyStd: "Das Pro-Upgrade ist für Standard-Besitzer.",
     alreadyHave: "Du besitzt diese Lizenz bereits — /mykeys",
     priceChanged: "Der Preis hat sich geändert — öffne /start und versuche es erneut.",
@@ -273,10 +291,75 @@ Sprache der App: vorerst Ukrainisch — Englisch und Deutsch kommen mit einem Up
     refunded: "Deine Stars wurden erstattet. Schade, dass es nicht gepasst hat 🙏",
     cmdStart: "Hauptmenü", cmdBuy: "Lizenz kaufen", cmdKeys: "Meine Schlüssel", cmdTerms: "Kaufbedingungen",
     cmdSupport: "Support", cmdLang: "Sprache",
-    shortDesc: "KairoBoost — Windows-Optimierer für Spiele. Schlüssel sofort nach der Zahlung ⭐",
-    desc: "Weniger Input-Lag, stabilere FPS und Priorität für dein Spiel. Bezahlung mit Telegram Stars — Schlüssel und App kommen sofort in den Chat.",
+    shortDesc: "Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem Klick. Schlüssel sofort ⭐",
+    desc: "KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.\n\n🖥 Volle Bildwiederholrate (144/240 Hz statt 60)\n⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität\n📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps\n📶 Stabilerer Ping: Spielpakete zuerst\n🧠 Pro: ein Berater findet, was dich auf deinem PC FPS kostet\n🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel\n\nBezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.",
   },
-};
+  ru: {
+    about: `<b>KairoBoost</b> — выжимает из твоего ПК максимум для игр 🎮
+
+🖥 <b>Монитор на полную.</b> Windows часто держит 144/240 Гц монитор на 60 Гц — KairoBoost это замечает и включает максимальную частоту.
+⚡ <b>Меньше задержка ввода.</b> Точный таймер 0.5 мс, высокий приоритет игры, ядра процессора без «сна» — клик быстрее доходит до игры.
+📈 <b>Ровнее FPS.</b> Меньше фризов и просадок: фоновые программы и Windows не забирают ресурсы во время игры.
+📶 <b>Стабильнее пинг.</b> Пакеты игры идут первыми (QoS), сетевая карта не засыпает, Windows не тормозит сеть.
+🎯 <b>БУСТ в один клик.</b> Нажал — программа дождётся игры и включит всё сама.
+🎮 Fortnite, CS2, VALORANT, Apex, CoD, LoL, Dota 2, Overwatch 2, Rocket League, R6, PUBG, GTA V, Marvel Rivals, Tarkov, Roblox, Minecraft — или любая своя игра.
+
+<b>Pro</b> — ещё и:
+🧠 <b>Советник под твой ПК.</b> Находит, что реально режет FPS: выключенный XMP (до +15% FPS), игра на встроенной видеокарте, одна планка памяти, Wi-Fi вместо кабеля — и объясняет, что сделать.
+🧹 Очистка ОЗУ при запуске игры
+🌐 Самый быстрый DNS и тест пинга до серверов
+🎮 Настройки Fortnite для макс. FPS и пинг до регионов
+
+🔒 Безопасно для аккаунта: не трогает файлы и память игры — только настройки Windows.
+🪶 Во время игры сама почти не потребляет ресурсов.
+🎁 7 дней Pro бесплатно · Windows 10/11 · 🇺🇦 🇬🇧 🇩🇪 🇷🇺`,
+    terms: `<b>Условия покупки</b>
+
+• Ты покупаешь лицензию KairoBoost для личного использования. Один ключ — для одного пользователя.
+• Программа меняет только настройки Windows; все изменения можно откатить кнопкой «Откатить всё».
+• Результат зависит от твоего ПК и сети; конкретный прирост FPS или пинга не гарантируется.
+• Возврат: в течение 14 дней, если программа не работает на твоём ПК — напиши в /paysupport.
+• KairoBoost не связан с Epic Games, Valve, Riot Games и другими издателями игр.`,
+    footer: "Условия: /terms · Поддержка: /paysupport · Язык: /language",
+    btnStd: "🛒 Standard — {p} ⭐",
+    btnPro: "💎 Pro — {p} ⭐",
+    btnUp: "💎 Обновить до Pro — {p} ⭐",
+    btnAbout: "ℹ️ Что умеет",
+    btnKeys: "🔑 Мои ключи",
+    btnDownload: "📥 Скачать программу",
+    btnSupport: "💬 Поддержка",
+    btnLang: "🌐 Язык",
+    titleStd: "KairoBoost Standard",
+    titlePro: "KairoBoost Pro",
+    titleUp: "Обновление до KairoBoost Pro",
+    descStd: "Standard: БУСТ в один клик, полная частота монитора, меньше задержка ввода, твики Windows для любой игры.",
+    descPro: "Pro: всё из Standard + советник под твой ПК, очистка ОЗУ, самый быстрый DNS, тест пинга, настройки Fortnite.",
+    alreadyPro: "У тебя уже есть Pro 💎",
+    upOnlyStd: "Обновление до Pro — для владельцев Standard.",
+    alreadyHave: "У тебя уже есть эта лицензия — /mykeys",
+    priceChanged: "Цена изменилась — открой меню /start и попробуй ещё раз.",
+    noFile: "Программа вот-вот появится здесь — попробуй чуть позже 🙏",
+    fileCaption: "Запусти KairoBoostPro.exe и разреши права администратора. Если Windows покажет «Windows защитила ваш компьютер» — «Подробнее» → «Выполнить в любом случае».\nКлюч вводится в Настройки ⚙ → «Лицензия».",
+    thanks: "✅ Спасибо за покупку! Твой ключ <b>KairoBoost {tier}</b>:\n\n<code>{key}</code>\n\nСкопируй его (нажми на ключ) и вставь в программе: Настройки ⚙ → «Лицензия» → «Активировать».",
+    gift: "🎁 Тебе подарили ключ <b>KairoBoost {tier}</b>:\n\n<code>{key}</code>",
+    noPurchases: "У тебя ещё нет покупок.",
+    yourKeys: "🔑 Твои ключи:",
+    supportHint: "Напиши вопрос после команды, например:\n<code>/paysupport не активируется ключ</code>",
+    supportSent: "Спасибо! Сообщение передано, ответ придёт сюда в бот или в личные сообщения.",
+    chooseLicense: "Выбери лицензию:",
+    chooseLang: "Выбери язык:",
+    langSet: "Язык изменён ✅",
+    payFailed: "Оплата получена, но ключ не удалось создать автоматически. Уже передал администратору — он пришлёт ключ вручную.",
+    refunded: "Звёзды возвращены. Жаль, что не подошло 🙏",
+    cmdStart: "Главное меню",
+    cmdBuy: "Купить лицензию",
+    cmdKeys: "Мои ключи",
+    cmdTerms: "Условия покупки",
+    cmdSupport: "Поддержка",
+    cmdLang: "Язык",
+    shortDesc: "Больше FPS, меньше задержка, стабильнее пинг — Windows под игры в один клик. Ключ сразу после оплаты ⭐",
+    desc: "KairoBoost настраивает Windows под игры в один клик.\n\n🖥 Полная частота монитора (144/240 Гц вместо 60)\n⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры\n📈 Ровнее FPS без фризов от фоновых программ\n📶 Стабильнее пинг: пакеты игры — первыми\n🧠 Pro: советник находит, что режет FPS именно на твоём ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра\n\nОплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.",
+  },};
 
 function tr(lang, key, vars = {}) {
   let s = (T[lang] && T[lang][key]) || T.en[key] || key;
@@ -289,7 +372,8 @@ async function userLang(env, from) {
   const saved = await env.DB.get(`lang:${from.id}`);
   if (saved && T[saved]) return saved;
   const code = (from.language_code || "").slice(0, 2);
-  if (code === "uk" || code === "ru" || code === "be") return "uk";
+  if (code === "uk") return "uk";
+  if (code === "ru" || code === "be" || code === "kk") return "ru";
   if (code === "de") return "de";
   return "en";
 }
@@ -314,7 +398,10 @@ async function mainKeyboard(env, tier, lang) {
 }
 
 function langKeyboard() {
-  return { inline_keyboard: [Object.entries(LANGS).map(([code, name]) => ({ text: name, callback_data: `setlang:${code}` }))] };
+  const btns = Object.entries(LANGS).map(([code, name]) => ({ text: name, callback_data: `setlang:${code}` }));
+  const rows = [];
+  for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
+  return { inline_keyboard: rows };
 }
 
 // ---------------------------------------------------------------------------
@@ -369,6 +456,12 @@ async function mainMenu(env, chatId, uid, lang) {
 // Команди адміністратора (українською)
 // ---------------------------------------------------------------------------
 
+function sourcesText(ss) {
+  const rows = Object.entries(ss).sort((a, b) => b[1].stars - a[1].stars);
+  if (!rows.length) return "";
+  return "\n\n📈 Джерела (люди → продажі, зірки):\n" + rows.map(([k, v]) => `${k}: ${v.users} → ${v.sales}, ${v.stars} ⭐`).join("\n");
+}
+
 async function adminCommand(env, msg, text) {
   const chatId = msg.chat.id;
   const [cmd, a1, a2] = text.split(/\s+/);
@@ -378,7 +471,8 @@ async function adminCommand(env, msg, text) {
       env,
       chatId,
       `📊 Standard: ${st.std || 0}\nPro: ${st.pro || 0}\nОновлень: ${st.up || 0}\nПодарунків: ${st.gift || 0}\n` +
-        `Повернень: ${st.refunds || 0}\nЗірок: ${st.stars || 0} ⭐\nФайл програми: ${(await hasFile(env)) ? "є ✅" : "немає — надішли exe з підписом /setfile"}`,
+        `Повернень: ${st.refunds || 0}\nЗірок: ${st.stars || 0} ⭐\nФайл програми: ${(await hasFile(env)) ? "є ✅" : "немає — надішли exe з підписом /setfile"}` +
+        sourcesText(await getJson(env, "sources", {})),
     );
   }
   if (cmd === "/give" && a1 && TIER[a2]) {
@@ -511,6 +605,7 @@ export async function handleUpdate(env, u) {
     return send(env, chatId, tr(lang, "chooseLicense"), { reply_markup: await mainKeyboard(env, await bestTier(env, uid), lang) });
 
   // /start і все інше — головне меню
+  if (text.startsWith("/start")) await trackSource(env, uid, text);
   return mainMenu(env, chatId, uid, lang);
 }
 
@@ -526,7 +621,7 @@ async function setupBot(env, origin) {
     drop_pending_updates: true,
   });
   // Команди й опис бота — для кожної мови окремо (без мови — англійська)
-  for (const lang of ["", "uk", "en", "de"]) {
+  for (const lang of ["", "uk", "en", "de", "ru"]) {
     const l = lang || "en";
     const extra = lang ? { language_code: lang } : {};
     await tg(env, "setMyCommands", {
