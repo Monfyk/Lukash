@@ -144,7 +144,6 @@ export const T = {
   uk: {
     about: `<b>KairoBoost</b> — вичавлює з твого ПК максимум для ігор 🎮
 
-🖥 <b>Монітор на повну.</b> Windows часто тримає 144/240 Гц монітор на 60 Гц — KairoBoost це помічає і вмикає максимальну частоту.
 ⚡ <b>Менша затримка вводу.</b> Точний таймер 0.5 мс, високий пріоритет гри, ядра процесора без «сну» — клік швидше доходить до гри.
 📈 <b>Стабільніший FPS.</b> Менше фризів і просідань: фонові програми й Windows не забирають ресурси під час гри.
 📶 <b>Пінг без стрибків.</b> Пакети гри йдуть першими (QoS), мережева карта не засинає, Windows не гальмує мережу.
@@ -172,7 +171,7 @@ export const T = {
     btnAbout: "ℹ️ Що вміє", btnKeys: "🔑 Мої ключі", btnDownload: "📥 Завантажити програму", btnSupport: "💬 Підтримка",
     btnLang: "🌐 Мова",
     titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Оновлення до KairoBoost Pro",
-    descStd: "Standard: БУСТ в один клік, повна частота монітора, менша затримка вводу, твіки Windows для будь-якої гри.",
+    descStd: "Standard: БУСТ в один клік, менша затримка вводу, твіки Windows для будь-якої гри.",
     descPro: "Pro: усе зі Standard + порадник під твій ПК, очистка ОЗУ, найшвидший DNS, тест пінгу, налаштування Fortnite.",
     alreadyPro: "У тебе вже є Pro 💎", upOnlyStd: "Оновлення до Pro — для власників Standard.",
     alreadyHave: "У тебе вже є ця ліцензія — /mykeys",
@@ -190,12 +189,11 @@ export const T = {
     cmdStart: "Головне меню", cmdBuy: "Купити ліцензію", cmdKeys: "Мої ключі", cmdTerms: "Умови покупки",
     cmdSupport: "Підтримка", cmdLang: "Мова",
     shortDesc: "Більше FPS, менша затримка, стабільніший пінг — Windows під ігри в один клік. Ключ одразу після оплати ⭐",
-    desc: "KairoBoost налаштовує Windows під ігри в один клік.\n\n🖥 Повна частота монітора (144/240 Гц замість 60)\n⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри\n📈 Стабільніший FPS без фризів від фонових програм\n📶 Пінг без стрибків: пакети гри — першими\n🧠 Pro: порадник знаходить, що ріже FPS саме на твоєму ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра\n\nОплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.",
+    desc: "KairoBoost налаштовує Windows під ігри в один клік.\n\n⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри\n📈 Стабільніший FPS без фризів від фонових програм\n📶 Пінг без стрибків: пакети гри — першими\n🧠 Pro: порадник знаходить, що ріже FPS саме на твоєму ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра\n\nОплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.",
   },
   en: {
     about: `<b>KairoBoost</b> — squeezes the most out of your PC for gaming 🎮
 
-🖥 <b>Your monitor at full speed.</b> Windows often leaves a 144/240 Hz monitor running at 60 Hz — KairoBoost spots it and switches to the maximum refresh rate.
 ⚡ <b>Lower input lag.</b> A precise 0.5 ms timer, high game priority, CPU cores that never "sleep" — your click reaches the game faster.
 📈 <b>Smoother FPS.</b> Fewer stutters and drops: background apps and Windows don't steal resources while you play.
 📶 <b>Steadier ping.</b> Game packets go first (QoS), the network card never dozes off, Windows doesn't throttle the network.
@@ -223,7 +221,7 @@ export const T = {
     btnAbout: "ℹ️ Features", btnKeys: "🔑 My keys", btnDownload: "📥 Download the app", btnSupport: "💬 Support",
     btnLang: "🌐 Language",
     titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Upgrade to KairoBoost Pro",
-    descStd: "Standard: one-click BOOST, full monitor refresh rate, lower input lag, Windows tweaks for any game.",
+    descStd: "Standard: one-click BOOST, lower input lag, Windows tweaks for any game.",
     descPro: "Pro: everything in Standard + PC advisor, RAM cleanup, fastest DNS, ping test, Fortnite settings.",
     alreadyPro: "You already have Pro 💎", upOnlyStd: "The Pro upgrade is for Standard owners.",
     alreadyHave: "You already own this license — /mykeys",
@@ -241,12 +239,11 @@ export const T = {
     cmdStart: "Main menu", cmdBuy: "Buy a license", cmdKeys: "My keys", cmdTerms: "Terms of purchase",
     cmdSupport: "Support", cmdLang: "Language",
     shortDesc: "More FPS, lower input lag, steadier ping — Windows tuned for gaming in one click. Key right after payment ⭐",
-    desc: "KairoBoost tunes Windows for gaming in one click.\n\n🖥 Full monitor refresh rate (144/240 Hz instead of 60)\n⚡ Lower input lag: 0.5 ms timer, game priority\n📈 Smoother FPS, no stutters from background apps\n📶 Steadier ping: game packets go first\n🧠 Pro: an advisor finds what costs you FPS on your PC\n🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game\n\nPay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.",
+    desc: "KairoBoost tunes Windows for gaming in one click.\n\n⚡ Lower input lag: 0.5 ms timer, game priority\n📈 Smoother FPS, no stutters from background apps\n📶 Steadier ping: game packets go first\n🧠 Pro: an advisor finds what costs you FPS on your PC\n🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game\n\nPay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.",
   },
   de: {
     about: `<b>KairoBoost</b> — holt das Maximum aus deinem PC fürs Gaming 🎮
 
-🖥 <b>Monitor mit voller Hz-Zahl.</b> Windows lässt einen 144/240-Hz-Monitor oft auf 60 Hz laufen — KairoBoost erkennt das und stellt die maximale Bildwiederholrate ein.
 ⚡ <b>Weniger Input-Lag.</b> Präziser 0,5-ms-Timer, hohe Spielpriorität, CPU-Kerne ohne „Schlafmodus“ — dein Klick kommt schneller im Spiel an.
 📈 <b>Gleichmäßigere FPS.</b> Weniger Ruckler und Einbrüche: Hintergrund-Apps und Windows klauen beim Spielen keine Ressourcen.
 📶 <b>Stabilerer Ping.</b> Spielpakete haben Vorrang (QoS), die Netzwerkkarte schläft nicht ein, Windows drosselt das Netzwerk nicht.
@@ -274,7 +271,7 @@ export const T = {
     btnAbout: "ℹ️ Funktionen", btnKeys: "🔑 Meine Schlüssel", btnDownload: "📥 App herunterladen", btnSupport: "💬 Support",
     btnLang: "🌐 Sprache",
     titleStd: "KairoBoost Standard", titlePro: "KairoBoost Pro", titleUp: "Upgrade auf KairoBoost Pro",
-    descStd: "Standard: BOOST mit einem Klick, volle Monitor-Hz, weniger Input-Lag, Windows-Tweaks für jedes Spiel.",
+    descStd: "Standard: BOOST mit einem Klick, weniger Input-Lag, Windows-Tweaks für jedes Spiel.",
     descPro: "Pro: alles aus Standard + PC-Berater, RAM-Bereinigung, schnellster DNS, Ping-Test, Fortnite-Einstellungen.",
     alreadyPro: "Du hast bereits Pro 💎", upOnlyStd: "Das Pro-Upgrade ist für Standard-Besitzer.",
     alreadyHave: "Du besitzt diese Lizenz bereits — /mykeys",
@@ -292,12 +289,11 @@ export const T = {
     cmdStart: "Hauptmenü", cmdBuy: "Lizenz kaufen", cmdKeys: "Meine Schlüssel", cmdTerms: "Kaufbedingungen",
     cmdSupport: "Support", cmdLang: "Sprache",
     shortDesc: "Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem Klick. Schlüssel sofort ⭐",
-    desc: "KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.\n\n🖥 Volle Bildwiederholrate (144/240 Hz statt 60)\n⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität\n📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps\n📶 Stabilerer Ping: Spielpakete zuerst\n🧠 Pro: ein Berater findet, was dich auf deinem PC FPS kostet\n🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel\n\nBezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.",
+    desc: "KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.\n\n⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität\n📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps\n📶 Stabilerer Ping: Spielpakete zuerst\n🧠 Pro: ein Berater findet, was dich auf deinem PC FPS kostet\n🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel\n\nBezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.",
   },
   ru: {
     about: `<b>KairoBoost</b> — выжимает из твоего ПК максимум для игр 🎮
 
-🖥 <b>Монитор на полную.</b> Windows часто держит 144/240 Гц монитор на 60 Гц — KairoBoost это замечает и включает максимальную частоту.
 ⚡ <b>Меньше задержка ввода.</b> Точный таймер 0.5 мс, высокий приоритет игры, ядра процессора без «сна» — клик быстрее доходит до игры.
 📈 <b>Стабильнее FPS.</b> Меньше фризов и просадок: фоновые программы и Windows не забирают ресурсы во время игры.
 📶 <b>Пинг без скачков.</b> Пакеты игры идут первыми (QoS), сетевая карта не засыпает, Windows не тормозит сеть.
@@ -332,7 +328,7 @@ export const T = {
     titleStd: "KairoBoost Standard",
     titlePro: "KairoBoost Pro",
     titleUp: "Обновление до KairoBoost Pro",
-    descStd: "Standard: БУСТ в один клик, полная частота монитора, меньше задержка ввода, твики Windows для любой игры.",
+    descStd: "Standard: БУСТ в один клик, меньше задержка ввода, твики Windows для любой игры.",
     descPro: "Pro: всё из Standard + помощник под твой ПК, очистка ОЗУ, самый быстрый DNS, тест пинга, настройки Fortnite.",
     alreadyPro: "У тебя уже есть Pro 💎",
     upOnlyStd: "Обновление до Pro — для владельцев Standard.",
@@ -358,7 +354,7 @@ export const T = {
     cmdSupport: "Поддержка",
     cmdLang: "Язык",
     shortDesc: "Больше FPS, меньше задержка, стабильнее пинг — Windows под игры в один клик. Ключ сразу после оплаты ⭐",
-    desc: "KairoBoost настраивает Windows под игры в один клик.\n\n🖥 Полная частота монитора (144/240 Гц вместо 60)\n⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры\n📈 Стабильнее FPS без фризов от фоновых программ\n📶 Пинг без скачков: пакеты игры — первыми\n🧠 Pro: помощник находит, что режет FPS именно на твоём ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра\n\nОплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.",
+    desc: "KairoBoost настраивает Windows под игры в один клик.\n\n⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры\n📈 Стабильнее FPS без фризов от фоновых программ\n📶 Пинг без скачков: пакеты игры — первыми\n🧠 Pro: помощник находит, что режет FPS именно на твоём ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра\n\nОплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.",
   },};
 
 function tr(lang, key, vars = {}) {

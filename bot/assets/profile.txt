@@ -12,7 +12,6 @@ More FPS, lower input lag, steadier ping — Windows tuned for gaming in one cli
 Description (max 512):
 KairoBoost tunes Windows for gaming in one click.
 
-🖥 Full monitor refresh rate (144/240 Hz instead of 60)
 ⚡ Lower input lag: 0.5 ms timer, game priority
 📈 Smoother FPS, no stutters from background apps
 📶 Steadier ping: game packets go first
@@ -29,7 +28,6 @@ About (max 120):
 Description (max 512):
 KairoBoost налаштовує Windows під ігри в один клік.
 
-🖥 Повна частота монітора (144/240 Гц замість 60)
 ⚡ Менша затримка вводу: таймер 0.5 мс, пріоритет гри
 📈 Стабільніший FPS без фризів від фонових програм
 📶 Пінг без стрибків: пакети гри — першими
@@ -46,7 +44,6 @@ Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem 
 Description (max 512):
 KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.
 
-🖥 Volle Bildwiederholrate (144/240 Hz statt 60)
 ⚡ Weniger Input-Lag: 0,5-ms-Timer, Spielpriorität
 📈 Gleichmäßigere FPS ohne Ruckler durch Hintergrund-Apps
 📶 Stabilerer Ping: Spielpakete zuerst
@@ -63,7 +60,6 @@ About (max 120):
 Description (max 512):
 KairoBoost настраивает Windows под игры в один клик.
 
-🖥 Полная частота монитора (144/240 Гц вместо 60)
 ⚡ Меньше задержка ввода: таймер 0.5 мс, приоритет игры
 📈 Стабильнее FPS без фризов от фоновых программ
 📶 Пинг без скачков: пакеты игры — первыми
