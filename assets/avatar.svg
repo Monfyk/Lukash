@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#5AB8FF"/><stop offset="1" stop-color="#1F5FD1"/>
+    </radialGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD54A"/><stop offset="1" stop-color="#F5B400"/>
+    </linearGradient>
+    <radialGradient id="fur" cx="50%" cy="35%" r="65%">
+      <stop offset="0" stop-color="#F6BE72"/><stop offset="1" stop-color="#D98B3A"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- іскорки -->
+  <g fill="#FFFFFF" opacity=".9">
+    <path d="M110 150 l7 18 18 7 -18 7 -7 18 -7 -18 -18 -7 18 -7z"/>
+    <path d="M400 120 l5 13 13 5 -13 5 -5 13 -5 -13 -13 -5 13 -5z"/>
+    <path d="M420 330 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z"/>
+  </g>
+  <!-- ручки пакета (позаду) -->
+  <g fill="none" stroke="#E0A100" stroke-width="12" stroke-linecap="round">
+    <path d="M168 292 C150 200 210 200 214 270"/>
+    <path d="M298 270 C302 200 362 200 344 292"/>
+  </g>
+  <!-- вуха -->
+  <circle cx="178" cy="150" r="34" fill="#D98B3A"/>
+  <circle cx="178" cy="152" r="20" fill="#F2A7A0"/>
+  <circle cx="334" cy="150" r="34" fill="#D98B3A"/>
+  <circle cx="334" cy="152" r="20" fill="#F2A7A0"/>
+  <!-- голова -->
+  <ellipse cx="256" cy="228" rx="118" ry="100" fill="url(#fur)"/>
+  <!-- біла мордочка з напханими щоками -->
+  <path d="M256 196 C205 196 150 215 146 262 C143 300 190 322 256 322 C322 322 369 300 366 262 C362 215 307 196 256 196Z" fill="#FFF3E2"/>
+  <!-- смужка на лобі -->
+  <path d="M256 130 C246 150 246 180 256 198 C266 180 266 150 256 130Z" fill="#FFF3E2" opacity=".85"/>
+  <!-- очі -->
+  <ellipse cx="208" cy="214" rx="15" ry="17" fill="#2B1B12"/>
+  <ellipse cx="304" cy="214" rx="15" ry="17" fill="#2B1B12"/>
+  <circle cx="213" cy="207" r="5.5" fill="#fff"/>
+  <circle cx="309" cy="207" r="5.5" fill="#fff"/>
+  <circle cx="203" cy="221" r="2.5" fill="#fff"/>
+  <circle cx="299" cy="221" r="2.5" fill="#fff"/>
+  <!-- рум'янець -->
+  <ellipse cx="178" cy="262" rx="18" ry="11" fill="#F7A99A" opacity=".7"/>
+  <ellipse cx="334" cy="262" rx="18" ry="11" fill="#F7A99A" opacity=".7"/>
+  <!-- ніс і рот -->
+  <path d="M246 240 Q256 234 266 240 Q262 250 256 251 Q250 250 246 240Z" fill="#E97A7A"/>
+  <path d="M256 251 L256 260 M256 260 Q246 270 236 262 M256 260 Q266 270 276 262" stroke="#6B3F27" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- вуса -->
+  <g stroke="#C9A27E" stroke-width="3" stroke-linecap="round">
+    <path d="M220 252 L176 244"/><path d="M220 260 L178 266"/>
+    <path d="M292 252 L336 244"/><path d="M292 260 L334 266"/>
+  </g>
+  <!-- пакет -->
+  <path d="M140 290 L372 290 L388 452 Q389 466 375 466 L137 466 Q123 466 124 452Z" fill="url(#bag)"/>
+  <rect x="140" y="290" width="232" height="16" fill="#E0A100"/>
+  <text x="256" y="400" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="64" fill="#1F3C88" letter-spacing="2">SALE</text>
+  <text x="256" y="446" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="30" fill="#1F3C88" opacity=".85">-50%</text>
+  <!-- лапки на краю пакета -->
+  <g fill="#F6BE72" stroke="#D98B3A" stroke-width="3">
+    <ellipse cx="200" cy="294" rx="26" ry="18"/>
+    <ellipse cx="312" cy="294" rx="26" ry="18"/>
+  </g>
+  <g stroke="#D98B3A" stroke-width="3" stroke-linecap="round">
+    <path d="M192 300 L192 310"/><path d="M204 301 L204 311"/>
+    <path d="M308 301 L308 311"/><path d="M320 300 L320 310"/>
+  </g>
+</svg>
