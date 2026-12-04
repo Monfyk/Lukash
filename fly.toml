@@ -1,0 +1,11 @@
+# Деплой: fly launch --no-deploy && fly secrets set DISCORD_TOKEN=... && fly deploy
+app = "pugach-bot"
+primary_region = "waw"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Бот не має веб-сервера, тож http_service не потрібен — одна машина працює постійно
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

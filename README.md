@@ -40,9 +40,19 @@ docker build -t pugach .
 docker run -d --restart unless-stopped -e DISCORD_TOKEN=твій_токен pugach
 ```
 
-**Безкоштовно / дешево:**
-- **Railway** або **Fly.io** — підхоплюють Dockerfile автоматично, токен додаєш у змінні середовища.
-- **Домашній ПК / Raspberry Pi** — просто `python bot.py` у фоні.
+**Railway (найпростіше, конфіг `railway.json` уже є):**
+1. https://railway.com → *New Project* → *Deploy from GitHub repo* → обери цей репозиторій і гілку.
+2. *Variables* → додай `DISCORD_TOKEN` = твій токен.
+3. Railway сам збере Dockerfile і перезапускатиме бота при падінні.
+
+**Fly.io (конфіг `fly.toml` уже є):**
+```bash
+fly launch --no-deploy
+fly secrets set DISCORD_TOKEN=твій_токен
+fly deploy
+```
+
+**Домашній ПК / Raspberry Pi** — просто `python bot.py` у фоні.
 
 > ⚠️ Токен — це пароль бота. Не комітити його в git (він у `.gitignore`),
 > не вставляти в чат. Додавай тільки у змінні середовища хостингу.
