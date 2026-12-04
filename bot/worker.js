@@ -13,6 +13,8 @@
 //   PRICE_PRO       ціна Pro у зірках, напр. 500
 // Прив'язка KV-сховища: назва змінної DB.
 
+import { APP_HTML, BANNER_B64 } from "./webapp.js";
+
 const MSG_PREFIX = "KairoBoost-License-v1";
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const TIER = { std: 1, pro: 2 };
@@ -266,6 +268,37 @@ export const T = {
     cmdSupport: "Підтримка", cmdLang: "Мова",
     shortDesc: "Більше FPS, менша затримка, стабільніший пінг — Windows під ігри в один клік. Ключ одразу після оплати ⭐",
     desc: "KairoBoost налаштовує Windows під ігри в один клік.\n\n📈 Стабільніший FPS, менше фризів\n⚡ Менша затримка вводу\n📶 Пінг без стрибків\n🧠 Pro: порадник знаходить, що гальмує саме твій ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD та будь-яка гра\n\nОплата зірками Telegram — ключ і програма одразу тут. 7 днів Pro безкоштовно.",
+    btnApp: "🚀 Відкрити магазин",
+    btnBack: "⬅️ Назад",
+    btnTerms: "📄 Умови покупки",
+    btnUnbind: "🔓 Відв'язати ПК · #{n}",
+    keyPcs: "💻 ПК: {n} з {m}",
+    keysHint: "Ключ вводиться в програмі: Налаштування ⚙ → «Ліцензія». Новий ПК? Спершу відв'яжи старий кнопкою нижче.",
+    unbindDone: "✅ Ключ #{n} відв'язано від усіх ПК — активуй його на новому.",
+    unbindWait: "Відв'язати ключ самому можна раз на 30 днів (наступного разу — після {date}). Якщо терміново — напиши в /paysupport.",
+    unbindNone: "Ключ #{n} ще не активовано на жодному ПК.",
+    unbindNotYours: "Це не твій ключ.",
+    supportScreen: "💬 <b>Підтримка</b>\n\nНапиши питання після команди, наприклад:\n<code>/paysupport не активується ключ</code>\n\nВідповідь прийде сюди в бот.",
+    appSub: "Windows під ігри в один клік",
+    appBuy: "Купити за {p} ⭐",
+    appUpgrade: "Оновити до Pro за {p} ⭐",
+    appOwned: "✅ Уже є",
+    appPopular: "Найкращий вибір",
+    appKeys: "Мої ключі",
+    appNoKeys: "Тут з'являться твої ключі після покупки.",
+    appCopy: "Скопіювати",
+    appCopied: "Скопійовано ✅",
+    appUnbind: "Відв'язати ПК",
+    appDownload: "📥 Завантажити програму",
+    appSent: "Програму надіслано в чат з ботом 👌",
+    appPaid: "Оплачено! Ключ уже в чаті з ботом ✅",
+    appTrial: "🎁 Перші 7 днів Pro — безкоштовно. Просто завантаж програму.",
+    appSafe: "🔒 Не чіпає файли гри — безпечно для акаунта",
+    appSupport: "💬 Підтримка",
+    appPcs: "ПК: {n} з {m}",
+    appErr: "Щось пішло не так. Спробуй ще раз.",
+    featStd: "Стабільніший FPS\nМенша затримка вводу\nПінг без стрибків\nБУСТ в один клік\nБудь-яка гра · 1 ПК",
+    featPro: "Усе зі Standard\nПорадник під твій ПК\nОчистка пам'яті перед грою\nНайшвидший DNS і тест пінгу\nНалаштування Fortnite · 2 ПК",
   },
   en: {
     about: `<b>KairoBoost</b> — squeezes the most out of your PC for gaming 🎮
@@ -316,6 +349,37 @@ export const T = {
     cmdSupport: "Support", cmdLang: "Language",
     shortDesc: "More FPS, lower input lag, steadier ping — Windows tuned for gaming in one click. Key right after payment ⭐",
     desc: "KairoBoost tunes Windows for gaming in one click.\n\n📈 More stable FPS, fewer stutters\n⚡ Lower input lag\n📶 Ping without spikes\n🧠 Pro: an advisor finds what's slowing down your PC\n🎮 Fortnite, CS2, VALORANT, Apex, CoD and any other game\n\nPay with Telegram Stars — your key and the app arrive right here. 7-day free Pro trial.",
+    btnApp: "🚀 Open store",
+    btnBack: "⬅️ Back",
+    btnTerms: "📄 Terms",
+    btnUnbind: "🔓 Unlink PCs · #{n}",
+    keyPcs: "💻 PCs: {n} of {m}",
+    keysHint: "Enter the key in the app: Settings ⚙ → \"License\". New PC? Unlink the old one first with the button below.",
+    unbindDone: "✅ Key #{n} has been unlinked from all PCs — activate it on the new one.",
+    unbindWait: "You can unlink a key yourself once every 30 days (next time after {date}). If it's urgent, write to /paysupport.",
+    unbindNone: "Key #{n} isn't activated on any PC yet.",
+    unbindNotYours: "This isn't your key.",
+    supportScreen: "💬 <b>Support</b>\n\nWrite your question after the command, for example:\n<code>/paysupport my key doesn't activate</code>\n\nThe reply will come here in the bot.",
+    appSub: "Windows tuned for gaming in one click",
+    appBuy: "Buy for {p} ⭐",
+    appUpgrade: "Upgrade to Pro for {p} ⭐",
+    appOwned: "✅ Owned",
+    appPopular: "Best choice",
+    appKeys: "My keys",
+    appNoKeys: "Your keys will appear here after purchase.",
+    appCopy: "Copy",
+    appCopied: "Copied ✅",
+    appUnbind: "Unlink PCs",
+    appDownload: "📥 Download the app",
+    appSent: "The app has been sent to your chat with the bot 👌",
+    appPaid: "Paid! Your key is already in the chat with the bot ✅",
+    appTrial: "🎁 The first 7 days of Pro are free. Just download the app.",
+    appSafe: "🔒 Never touches game files — safe for your account",
+    appSupport: "💬 Support",
+    appPcs: "PCs: {n} of {m}",
+    appErr: "Something went wrong. Please try again.",
+    featStd: "More stable FPS\nLower input lag\nPing without spikes\nOne-click BOOST\nAny game · 1 PC",
+    featPro: "Everything in Standard\nAn advisor for your PC\nMemory cleanup before playing\nFastest DNS and ping test\nFortnite settings · 2 PCs",
   },
   de: {
     about: `<b>KairoBoost</b> — holt das Maximum aus deinem PC fürs Gaming 🎮
@@ -366,6 +430,37 @@ export const T = {
     cmdSupport: "Support", cmdLang: "Sprache",
     shortDesc: "Mehr FPS, weniger Input-Lag, stabilerer Ping — Windows fürs Gaming mit einem Klick. Schlüssel sofort ⭐",
     desc: "KairoBoost stimmt Windows mit einem Klick aufs Gaming ab.\n\n📈 Stabilere FPS, weniger Ruckler\n⚡ Weniger Input-Lag\n📶 Ping ohne Spitzen\n🧠 Pro: ein Berater findet, was deinen PC bremst\n🎮 Fortnite, CS2, VALORANT, Apex, CoD und jedes andere Spiel\n\nBezahlung mit Telegram Stars — Schlüssel und App kommen sofort hierher. 7 Tage Pro gratis.",
+    btnApp: "🚀 Shop öffnen",
+    btnBack: "⬅️ Zurück",
+    btnTerms: "📄 Bedingungen",
+    btnUnbind: "🔓 PCs trennen · #{n}",
+    keyPcs: "💻 PCs: {n} von {m}",
+    keysHint: "Den Schlüssel gibst du in der App ein: Einstellungen ⚙ → „Lizenz“. Neuer PC? Trenne zuerst den alten mit dem Button unten.",
+    unbindDone: "✅ Schlüssel #{n} wurde von allen PCs getrennt — aktiviere ihn auf dem neuen.",
+    unbindWait: "Du kannst einen Schlüssel selbst einmal alle 30 Tage trennen (nächstes Mal nach dem {date}). Wenn es eilt, schreib an /paysupport.",
+    unbindNone: "Schlüssel #{n} ist noch auf keinem PC aktiviert.",
+    unbindNotYours: "Das ist nicht dein Schlüssel.",
+    supportScreen: "💬 <b>Support</b>\n\nSchreib deine Frage nach dem Befehl, zum Beispiel:\n<code>/paysupport Schlüssel lässt sich nicht aktivieren</code>\n\nDie Antwort kommt hier im Bot.",
+    appSub: "Windows fürs Gaming mit einem Klick",
+    appBuy: "Kaufen für {p} ⭐",
+    appUpgrade: "Upgrade auf Pro für {p} ⭐",
+    appOwned: "✅ Vorhanden",
+    appPopular: "Beste Wahl",
+    appKeys: "Meine Schlüssel",
+    appNoKeys: "Hier erscheinen deine Schlüssel nach dem Kauf.",
+    appCopy: "Kopieren",
+    appCopied: "Kopiert ✅",
+    appUnbind: "PCs trennen",
+    appDownload: "📥 App herunterladen",
+    appSent: "Die App wurde in deinen Chat mit dem Bot geschickt 👌",
+    appPaid: "Bezahlt! Dein Schlüssel ist schon im Chat mit dem Bot ✅",
+    appTrial: "🎁 Die ersten 7 Tage Pro sind gratis. Lade einfach die App herunter.",
+    appSafe: "🔒 Verändert keine Spieldateien — sicher für deinen Account",
+    appSupport: "💬 Support",
+    appPcs: "PCs: {n} von {m}",
+    appErr: "Etwas ist schiefgelaufen. Bitte versuche es erneut.",
+    featStd: "Stabilere FPS\nWeniger Input-Lag\nPing ohne Spitzen\nBOOST mit einem Klick\nJedes Spiel · 1 PC",
+    featPro: "Alles aus Standard\nEin Berater für deinen PC\nSpeicherbereinigung vor dem Spielen\nSchnellster DNS und Ping-Test\nFortnite-Einstellungen · 2 PCs",
   },
   ru: {
     about: `<b>KairoBoost</b> — выжимает из твоего ПК максимум для игр 🎮
@@ -431,6 +526,37 @@ export const T = {
     cmdLang: "Язык",
     shortDesc: "Больше FPS, меньше задержка, стабильнее пинг — Windows под игры в один клик. Ключ сразу после оплаты ⭐",
     desc: "KairoBoost настраивает Windows под игры в один клик.\n\n📈 Стабильнее FPS, меньше фризов\n⚡ Меньше задержка ввода\n📶 Пинг без скачков\n🧠 Pro: помощник находит, что тормозит именно твой ПК\n🎮 Fortnite, CS2, VALORANT, Apex, CoD и любая игра\n\nОплата звёздами Telegram — ключ и программа сразу здесь. 7 дней Pro бесплатно.",
+    btnApp: "🚀 Открыть магазин",
+    btnBack: "⬅️ Назад",
+    btnTerms: "📄 Условия покупки",
+    btnUnbind: "🔓 Отвязать ПК · #{n}",
+    keyPcs: "💻 ПК: {n} из {m}",
+    keysHint: "Ключ вводится в программе: Настройки ⚙ → «Лицензия». Новый ПК? Сначала отвяжи старый кнопкой ниже.",
+    unbindDone: "✅ Ключ #{n} отвязан от всех ПК — активируй его на новом.",
+    unbindWait: "Отвязать ключ самому можно раз в 30 дней (в следующий раз — после {date}). Если срочно — напиши в /paysupport.",
+    unbindNone: "Ключ #{n} ещё не активирован ни на одном ПК.",
+    unbindNotYours: "Это не твой ключ.",
+    supportScreen: "💬 <b>Поддержка</b>\n\nНапиши вопрос после команды, например:\n<code>/paysupport не активируется ключ</code>\n\nОтвет придёт сюда в бот.",
+    appSub: "Windows под игры в один клик",
+    appBuy: "Купить за {p} ⭐",
+    appUpgrade: "Обновить до Pro за {p} ⭐",
+    appOwned: "✅ Уже есть",
+    appPopular: "Лучший выбор",
+    appKeys: "Мои ключи",
+    appNoKeys: "Здесь появятся твои ключи после покупки.",
+    appCopy: "Скопировать",
+    appCopied: "Скопировано ✅",
+    appUnbind: "Отвязать ПК",
+    appDownload: "📥 Скачать программу",
+    appSent: "Программа отправлена в чат с ботом 👌",
+    appPaid: "Оплачено! Ключ уже в чате с ботом ✅",
+    appTrial: "🎁 Первые 7 дней Pro — бесплатно. Просто скачай программу.",
+    appSafe: "🔒 Не трогает файлы игры — безопасно для аккаунта",
+    appSupport: "💬 Поддержка",
+    appPcs: "ПК: {n} из {m}",
+    appErr: "Что-то пошло не так. Попробуй ещё раз.",
+    featStd: "Стабильнее FPS\nМеньше задержка ввода\nПинг без скачков\nБУСТ в один клик\nЛюбая игра · 1 ПК",
+    featPro: "Всё из Standard\nПомощник под твой ПК\nОчистка памяти перед игрой\nСамый быстрый DNS и тест пинга\nНастройки Fortnite · 2 ПК",
   },};
 
 function tr(lang, key, vars = {}) {
@@ -454,25 +580,49 @@ async function hasFile(env) {
   return !!(await env.DB.get("file"));
 }
 
+const appUrl = (env) => (env.ORIGIN ? `${env.ORIGIN}/app` : "");
+
 async function mainKeyboard(env, tier, lang) {
   const p = prices(env);
   const rows = [];
-  if (tier < TIER.std) rows.push([{ text: tr(lang, "btnStd", { p: p.std }), callback_data: "buy:std" }]);
+  if (appUrl(env)) rows.push([{ text: tr(lang, "btnApp"), web_app: { url: appUrl(env) } }]);
+  if (tier < TIER.std)
+    rows.push([
+      { text: tr(lang, "btnStd", { p: p.std }), callback_data: "buy:std" },
+      { text: tr(lang, "btnPro", { p: p.pro }), callback_data: "buy:pro" },
+    ]);
   if (tier >= TIER.std && tier < TIER.pro) rows.push([{ text: tr(lang, "btnUp", { p: p.up }), callback_data: "buy:up" }]);
-  if (tier < TIER.std) rows.push([{ text: tr(lang, "btnPro", { p: p.pro }), callback_data: "buy:pro" }]);
-  rows.push([{ text: tr(lang, "btnAbout"), callback_data: "about" }, { text: tr(lang, "btnKeys"), callback_data: "mykeys" }]);
-  const row = [];
+  const row = [{ text: tr(lang, "btnKeys"), callback_data: "mykeys" }];
   if (await hasFile(env)) row.push({ text: tr(lang, "btnDownload"), callback_data: "download" });
-  row.push({ text: tr(lang, "btnSupport"), callback_data: "support" });
   rows.push(row);
-  rows.push([{ text: tr(lang, "btnLang"), callback_data: "lang" }]);
+  rows.push([{ text: tr(lang, "btnSupport"), callback_data: "support" }, { text: tr(lang, "btnLang"), callback_data: "lang" }]);
   return { inline_keyboard: rows };
 }
 
-function langKeyboard() {
+const backRow = (lang) => [{ text: tr(lang, "btnBack"), callback_data: "home" }];
+
+// Екран у чаті: банер зверху (прев'ю посилання) + текст. Кнопки редагують те саме повідомлення,
+// тому чат не засмічується.
+async function showScreen(env, chatId, msgId, text, keyboard) {
+  const opts = {
+    parse_mode: "HTML",
+    reply_markup: keyboard,
+    link_preview_options: env.ORIGIN
+      ? { url: `${env.ORIGIN}/banner.jpg`, prefer_large_media: true, show_above_text: true }
+      : { is_disabled: true },
+  };
+  if (msgId) {
+    const r = await tg(env, "editMessageText", { chat_id: chatId, message_id: msgId, text, ...opts });
+    if (r.ok || /not modified/.test(r.description || "")) return r;
+  }
+  return tg(env, "sendMessage", { chat_id: chatId, text, ...opts });
+}
+
+function langKeyboard(lang) {
   const btns = Object.entries(LANGS).map(([code, name]) => ({ text: name, callback_data: `setlang:${code}` }));
   const rows = [];
   for (let i = 0; i < btns.length; i += 2) rows.push(btns.slice(i, i + 2));
+  if (lang) rows.push(backRow(lang));
   return { inline_keyboard: rows };
 }
 
@@ -480,20 +630,26 @@ function langKeyboard() {
 // Дії
 // ---------------------------------------------------------------------------
 
-async function sendInvoice(env, chatId, uid, kind, lang) {
-  const p = prices(env);
+// Перевірка, чи можна купити, і дані рахунку (спільне для чату й мініапки)
+async function invoiceData(env, uid, kind, lang) {
+  if (!["std", "pro", "up"].includes(kind)) return { err: tr(lang, "appErr") };
   const tier = await bestTier(env, uid);
-  if (kind === "up" && tier !== TIER.std) return send(env, chatId, tr(lang, tier >= TIER.pro ? "alreadyPro" : "upOnlyStd"));
-  if (kind !== "up" && tier >= TIER[kind]) return send(env, chatId, tr(lang, "alreadyHave"));
+  if (kind === "up" && tier !== TIER.std) return { err: tr(lang, tier >= TIER.pro ? "alreadyPro" : "upOnlyStd") };
+  if (kind !== "up" && tier >= TIER[kind]) return { err: tr(lang, "alreadyHave") };
   const title = tr(lang, kind === "std" ? "titleStd" : kind === "pro" ? "titlePro" : "titleUp");
-  return tg(env, "sendInvoice", {
-    chat_id: chatId,
+  return {
     title,
     description: tr(lang, kind === "std" ? "descStd" : "descPro"),
     payload: kind,
     currency: "XTR",
-    prices: [{ label: title, amount: p[kind] }],
-  });
+    prices: [{ label: title, amount: prices(env)[kind] }],
+  };
+}
+
+async function sendInvoice(env, chatId, uid, kind, lang) {
+  const inv = await invoiceData(env, uid, kind, lang);
+  if (inv.err) return send(env, chatId, inv.err);
+  return tg(env, "sendInvoice", { chat_id: chatId, ...inv });
 }
 
 async function sendProgram(env, chatId, lang) {
@@ -511,17 +667,58 @@ async function deliver(env, chatId, uid, tier, kind, stars, charge, lang) {
     await send(env, env.ADMIN_ID, `💰 Продаж: ${TIER_NAME[tier]} (${kind}), ${stars} ⭐, користувач ${uid}, мова ${lang}`);
 }
 
-async function myKeys(env, chatId, uid, lang) {
+// Ключі користувача з кількістю ПК
+async function keyRows(env, uid) {
   const list = (await userPurchases(env, uid)).filter((p) => !p.refunded);
-  if (!list.length) return send(env, chatId, tr(lang, "noPurchases"), { reply_markup: await mainKeyboard(env, 0, lang) });
-  const lines = list.map((p) => `<b>${TIER_NAME[p.tier]}</b> (${p.date.slice(0, 10)}):\n<code>${p.key}</code>`);
-  return send(env, chatId, tr(lang, "yourKeys") + "\n\n" + lines.join("\n\n"));
+  const out = [];
+  for (const p of list) {
+    const lk = await parseLicenseKey(env, p.key);
+    const serial = lk ? lk.serial : p.serial;
+    const rec = serial != null ? await getJson(env, `act:${serial}`, null) : null;
+    out.push({ tier: p.tier, date: (p.date || "").slice(0, 10), key: p.key, serial, pcs: rec ? rec.pcs.length : 0, limit: PC_LIMIT[p.tier] });
+  }
+  return out;
 }
 
-async function mainMenu(env, chatId, uid, lang) {
-  return send(env, chatId, tr(lang, "about") + "\n\n" + tr(lang, "footer"), {
-    reply_markup: await mainKeyboard(env, await bestTier(env, uid), lang),
+const UNBIND_EVERY_DAYS = 30;
+
+// Покупець сам відв'язує ключ від усіх ПК (новий ПК, перевстановлення Windows) — раз на 30 днів
+async function selfUnbind(env, uid, serial) {
+  const k = (await keyRows(env, uid)).find((x) => x.serial === serial);
+  if (!k) return { code: "unbindNotYours" };
+  const id = `act:${serial}`;
+  const rec = await getJson(env, id, null);
+  if (!rec || !rec.pcs.length) return { code: "unbindNone" };
+  const next = (rec.selfReset ? Date.parse(rec.selfReset) : 0) + UNBIND_EVERY_DAYS * 86400e3;
+  if (Date.now() < next) return { code: "unbindWait", date: new Date(next).toISOString().slice(0, 10) };
+  rec.pcs = [];
+  rec.selfReset = new Date().toISOString();
+  await putJson(env, id, rec);
+  if (env.ADMIN_ID && String(uid) !== String(env.ADMIN_ID))
+    await send(env, env.ADMIN_ID, `🔓 Користувач ${uid} сам відв'язав ключ #${serial} від усіх ПК`);
+  return { code: "unbindDone" };
+}
+
+async function keysScreen(env, chatId, msgId, uid, lang) {
+  const keys = await keyRows(env, uid);
+  if (!keys.length)
+    return showScreen(env, chatId, msgId, tr(lang, "noPurchases"), { inline_keyboard: [backRow(lang)] });
+  const lines = keys.map(
+    (k) => `<b>${TIER_NAME[k.tier]}</b> · #${k.serial} · ${k.date}\n<code>${k.key}</code>\n${tr(lang, "keyPcs", { n: k.pcs, m: k.limit })}`,
+  );
+  const rows = keys.filter((k) => k.pcs > 0).map((k) => [{ text: tr(lang, "btnUnbind", { n: k.serial }), callback_data: `unbind:${k.serial}` }]);
+  rows.push(backRow(lang));
+  return showScreen(env, chatId, msgId, tr(lang, "yourKeys") + "\n\n" + lines.join("\n\n") + "\n\n<i>" + tr(lang, "keysHint") + "</i>", {
+    inline_keyboard: rows,
   });
+}
+
+async function myKeys(env, chatId, uid, lang) {
+  return keysScreen(env, chatId, null, uid, lang);
+}
+
+async function mainMenu(env, chatId, uid, lang, msgId = null) {
+  return showScreen(env, chatId, msgId, tr(lang, "about") + "\n\n" + tr(lang, "footer"), await mainKeyboard(env, await bestTier(env, uid), lang));
 }
 
 // ---------------------------------------------------------------------------
@@ -625,20 +822,36 @@ export async function handleUpdate(env, u) {
   if (u.callback_query) {
     const c = u.callback_query;
     const chatId = c.message.chat.id;
-    await tg(env, "answerCallbackQuery", { callback_query_id: c.id });
+    const msgId = c.message.message_id;
+    const uid = c.from.id;
     if (c.data.startsWith("setlang:")) {
       const code = c.data.slice(8);
-      if (T[code]) await env.DB.put(`lang:${c.from.id}`, code);
-      await send(env, chatId, tr(code, "langSet"));
-      return mainMenu(env, chatId, c.from.id, T[code] ? code : await userLang(env, c.from));
+      if (T[code]) await env.DB.put(`lang:${uid}`, code);
+      const lang = T[code] ? code : await userLang(env, c.from);
+      await tg(env, "answerCallbackQuery", { callback_query_id: c.id, text: tr(lang, "langSet") });
+      return mainMenu(env, chatId, uid, lang, msgId);
     }
     const lang = await userLang(env, c.from);
-    if (c.data.startsWith("buy:")) return sendInvoice(env, chatId, c.from.id, c.data.slice(4), lang);
-    if (c.data === "about") return mainMenu(env, chatId, c.from.id, lang);
-    if (c.data === "mykeys") return myKeys(env, chatId, c.from.id, lang);
+    if (c.data.startsWith("unbind:")) {
+      const res = await selfUnbind(env, uid, Number(c.data.slice(7)));
+      await tg(env, "answerCallbackQuery", {
+        callback_query_id: c.id,
+        text: tr(lang, res.code, { n: c.data.slice(7), date: res.date || "" }),
+        show_alert: true,
+      });
+      return keysScreen(env, chatId, msgId, uid, lang);
+    }
+    await tg(env, "answerCallbackQuery", { callback_query_id: c.id });
+    if (c.data.startsWith("buy:")) return sendInvoice(env, chatId, uid, c.data.slice(4), lang);
+    if (c.data === "home" || c.data === "about") return mainMenu(env, chatId, uid, lang, msgId);
+    if (c.data === "mykeys") return keysScreen(env, chatId, msgId, uid, lang);
     if (c.data === "download") return sendProgram(env, chatId, lang);
-    if (c.data === "support") return send(env, chatId, tr(lang, "supportHint"));
-    if (c.data === "lang") return send(env, chatId, tr(lang, "chooseLang"), { reply_markup: langKeyboard() });
+    if (c.data === "support")
+      return showScreen(env, chatId, msgId, tr(lang, "supportScreen"), {
+        inline_keyboard: [[{ text: tr(lang, "btnTerms"), callback_data: "terms" }], backRow(lang)],
+      });
+    if (c.data === "terms") return showScreen(env, chatId, msgId, tr(lang, "terms"), { inline_keyboard: [backRow(lang)] });
+    if (c.data === "lang") return showScreen(env, chatId, msgId, tr(lang, "chooseLang"), langKeyboard(lang));
     return null;
   }
 
@@ -689,11 +902,11 @@ export async function handleUpdate(env, u) {
     }
     return send(env, chatId, tr(lang, "supportSent"));
   }
-  if (text.startsWith("/language") || text.startsWith("/lang")) return send(env, chatId, tr(lang, "chooseLang"), { reply_markup: langKeyboard() });
+  if (text.startsWith("/language") || text.startsWith("/lang")) return showScreen(env, chatId, null, tr(lang, "chooseLang"), langKeyboard(lang));
   if (text.startsWith("/terms")) return send(env, chatId, tr(lang, "terms"));
   if (text.startsWith("/mykeys")) return myKeys(env, chatId, uid, lang);
   if (text.startsWith("/buy"))
-    return send(env, chatId, tr(lang, "chooseLicense"), { reply_markup: await mainKeyboard(env, await bestTier(env, uid), lang) });
+    return mainMenu(env, chatId, uid, lang);
 
   // /start і все інше — головне меню
   if (text.startsWith("/start")) await trackSource(env, uid, text);
@@ -704,6 +917,74 @@ export async function handleUpdate(env, u) {
 // Точка входу Worker
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Mini App: перевірка підпису Telegram (initData) і API
+// ---------------------------------------------------------------------------
+
+async function hmac(key, data) {
+  const k = await crypto.subtle.importKey("raw", key, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, typeof data === "string" ? new TextEncoder().encode(data) : data));
+}
+
+// Повертає користувача Telegram, якщо initData справжні (підписані нашим ботом, не старші за добу)
+export async function checkInitData(env, initData) {
+  if (!initData) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+  if (!hash) return null;
+  params.delete("hash");
+  const check = [...params.entries()].map(([k, v]) => `${k}=${v}`).sort().join("\n");
+  const enc = new TextEncoder();
+  const secret = await hmac(enc.encode("WebAppData"), (env.BOT_TOKEN || "").trim());
+  const sig = [...(await hmac(secret, check))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (sig !== hash) return null;
+  if (Date.now() / 1000 - Number(params.get("auth_date") || 0) > 86400) return null;
+  try {
+    return JSON.parse(params.get("user"));
+  } catch {
+    return null;
+  }
+}
+
+const APP_TEXT_KEYS = Object.keys(T.uk).filter((k) => k.startsWith("app") || k.startsWith("feat"));
+
+export async function appApi(env, action, user, body) {
+  const uid = user.id;
+  const lang = await userLang(env, user);
+  if (action === "me") {
+    const keys = await keyRows(env, uid);
+    return {
+      ok: true,
+      t: Object.fromEntries(APP_TEXT_KEYS.map((k) => [k, tr(lang, k)])),
+      prices: prices(env),
+      tier: await bestTier(env, uid),
+      keys: keys.map((k) => ({ tier: k.tier, serial: k.serial, key: k.key, pcs: k.pcs, limit: k.limit })),
+      hasFile: await hasFile(env),
+    };
+  }
+  if (action === "invoice") {
+    const inv = await invoiceData(env, uid, String(body.kind || ""), lang);
+    if (inv.err) return { ok: false, msg: inv.err };
+    const r = await tg(env, "createInvoiceLink", inv);
+    return r.ok ? { ok: true, link: r.result } : { ok: false };
+  }
+  if (action === "unbind") {
+    const serial = Number(body.serial);
+    const res = await selfUnbind(env, uid, serial);
+    return { ok: true, done: res.code === "unbindDone", msg: tr(lang, res.code, { n: serial, date: res.date || "" }) };
+  }
+  if (action === "download") {
+    if (!(await hasFile(env))) return { ok: false };
+    const r = await sendProgram(env, uid, lang);
+    return { ok: !!(r && r.ok) };
+  }
+  if (action === "support") {
+    await send(env, uid, tr(lang, "supportScreen"), { parse_mode: "HTML" });
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
 async function setupBot(env, origin) {
   const hook = await tg(env, "setWebhook", {
     url: `${origin}/webhook`,
@@ -711,6 +992,8 @@ async function setupBot(env, origin) {
     allowed_updates: ["message", "callback_query", "pre_checkout_query"],
     drop_pending_updates: true,
   });
+  // Кнопка «🚀 KairoBoost» біля поля вводу відкриває мініапку
+  await tg(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "🚀 KairoBoost", web_app: { url: `${origin}/app` } } });
   // Команди й опис бота — для кожної мови окремо (без мови — англійська)
   for (const lang of ["", "uk", "en", "de", "ru"]) {
     const l = lang || "en";
@@ -735,6 +1018,28 @@ async function setupBot(env, origin) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    env.ORIGIN = url.origin;
+
+    if (url.pathname === "/banner.jpg")
+      return new Response(Uint8Array.from(atob(BANNER_B64), (c) => c.charCodeAt(0)), {
+        headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" },
+      });
+
+    if (url.pathname === "/app")
+      return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+
+    if (url.pathname.startsWith("/app/api/") && request.method === "POST") {
+      const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+      const user = await checkInitData(env, request.headers.get("x-init-data"));
+      if (!user) return json({ ok: false, code: "auth" }, 401);
+      try {
+        const body = await request.json().catch(() => ({}));
+        return json(await appApi(env, url.pathname.slice(9), user, body));
+      } catch (e) {
+        console.log("app error", e && e.stack);
+        return json({ ok: false });
+      }
+    }
 
     // Одноразове налаштування: https://<worker>.workers.dev/setup?key=WEBHOOK_SECRET
     if (url.pathname === "/setup") {
