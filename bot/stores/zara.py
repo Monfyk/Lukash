@@ -39,8 +39,8 @@ class Zara(Store):
     async def _get_json(self, url: str, params: dict | None = None) -> dict:
         resp = await self.get(url, params=params)
         if resp.status_code == 403:
-            raise StoreError("Zara блокує запити з сервера, на якому зараз працює бот (антибот-захист). "
-                             "Інші магазини працюють, а над Zara я працюю.")
+            raise StoreError("Zara блокує запити з сервера, на якому працює бот (антибот-захист), "
+                             "тому за Zara поки стежити не можу 😔 Інші магазини працюють як слід.")
         if resp.status_code != 200:
             raise StoreError(f"Zara відповіла {resp.status_code}")
         try:
