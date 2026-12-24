@@ -161,7 +161,7 @@ class PgDB:
     async def connect(self) -> None:
         import asyncpg
 
-        self.pool = await asyncpg.create_pool(self.dsn, min_size=1, max_size=4)
+        self.pool = await asyncpg.create_pool(self.dsn, min_size=1, max_size=4, statement_cache_size=0)
         async with self.pool.acquire() as c:
             await c.execute(PG_SCHEMA)
 

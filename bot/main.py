@@ -571,10 +571,25 @@ async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
     await bot.set_webhook(f"{config.WEBHOOK_BASE}/tg", secret_token=secret, drop_pending_updates=False,
                           allowed_updates=dp.resolve_used_update_types())
     log.info("Webhook mode: %s/tg, port %s", config.WEBHOOK_BASE, config.PORT)
+    pinger = asyncio.create_task(keep_awake(f"{config.WEBHOOK_BASE}/health"))
     try:
         await asyncio.Event().wait()
     finally:
+        pinger.cancel()
         await runner.cleanup()
+
+
+async def keep_awake(url: str, every: int = 600) -> None:
+    """Безкоштовний Render засинає після 15 хв без запитів — пінгуємо себе через публічну адресу."""
+    import httpx
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                await client.get(url)
+            except Exception as e:  # noqa: BLE001
+                log.warning("keep_awake: %s", e)
 
 
 if __name__ == "__main__":
