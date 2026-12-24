@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import html
 import logging
@@ -52,6 +53,7 @@ HELP_TEXT = (
     f"<b>{BTN_SALES}</b> — обери бренд і категорію (джинси, куртки, футболки…), "
     "і я покажу речі, на які зараз є знижка, від найбільшої. "
     "Або натисни <b>🛍 Усі бренди разом</b> — і побачиш, напр., усі джинси зі знижкою з усіх магазинів.\n\n"
+    "<b>🌍 Найвигідніше з усіх країн</b> (або /best) — найбільші знижки одразу з України, Австрії, Іспанії та Португалії.\n\n"
     "<b>Відстеження</b> — просто надішли мені посилання на річ з будь-якого підтримуваного магазину. "
     "Я запам'ятаю ціну і напишу, щойно вона знизиться.\n\n"
     f"<b>{BTN_TRACKED}</b> — список речей, за якими я стежу, там же можна їх прибрати.\n\n"
@@ -138,6 +140,26 @@ class Cache:
             self.results[key] = (time.time(), products)
         return products, failed
 
+    async def discounted_world(self, section: str, type_idx: int) -> tuple[list[Product], list[str]]:
+        """Знижки на тип одягу з усіх магазинів усіх країн, з позначкою країни."""
+        countries = list(registry)
+        results = await asyncio.gather(*(self.discounted_all(registry[c], section, type_idx) for c in countries))
+        rates = await eur_rates()
+        groups: dict[tuple, list[Product]] = {}
+        failed: list[str] = []
+        for country, (products, bad) in zip(countries, results):
+            failed += [f"{flag(country)} {t}" for t in bad]
+            for p in products:
+                groups.setdefault((p.store, p.id), []).append(dataclasses.replace(p, country=country))
+        best: list[Product] = []
+        for variants in groups.values():
+            # та сама річ у кількох країнах: беремо найдешевшу (у перерахунку на євро), решту показуємо в картці
+            variants.sort(key=lambda p: p.price * rates.get(p.currency, 1.0))
+            top = variants[0]
+            top.others = [f"{flag(v.country)} {format_price(v.price, v.currency)}" for v in variants[1:]]
+            best.append(top)
+        return sorted(best, key=lambda p: p.discount, reverse=True), failed
+
     def short(self, store: str, url: str) -> str:
         s = hashlib.sha1(url.encode()).hexdigest()[:12]
         self.urls[s] = (store, url)
@@ -148,9 +170,37 @@ cache = Cache()
 
 
 # ---------- допоміжне ----------
+_rates: tuple[float, dict[str, float]] = (0.0, {"EUR": 1.0, "UAH": 1 / 48})
+
+
+async def eur_rates() -> dict[str, float]:
+    """Скільки євро в одиниці валюти. Курс гривні — з НБУ раз на 12 год (якщо недоступний — приблизний)."""
+    global _rates
+    if time.time() - _rates[0] < 12 * 3600:
+        return _rates[1]
+    rates = dict(_rates[1])
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get("https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange",
+                            params={"valcode": "EUR", "json": ""})
+            rates["UAH"] = 1 / float(r.json()[0]["rate"])
+    except Exception as e:  # noqa: BLE001
+        log.info("NBU rate unavailable: %s", e)
+    _rates = (time.time(), rates)
+    return rates
+
+
+def flag(country: str) -> str:
+    return COUNTRIES[country]["title"].split()[0]
+
+
 def product_caption(p: Product) -> str:
     title = titles.get(p.store)
     prefix = f"{title} · " if title else ""
+    if p.country:
+        prefix = f"{flag(p.country)} {prefix}"
     lines = [f'<b>{html.escape(prefix + p.name)}</b>']
     if p.on_sale:
         lines.append(f"<s>{format_price(p.old_price, p.currency)}</s> → <b>{format_price(p.price, p.currency)}</b>  (−{p.discount}%)")
@@ -158,6 +208,8 @@ def product_caption(p: Product) -> str:
         lines.append(f"<b>{format_price(p.price, p.currency)}</b>")
     if p.colors:
         lines.append("Колір: " + ", ".join(html.escape(c) for c in p.colors[:4]))
+    if p.others:
+        lines.append("Тут найдешевше. В інших країнах: " + ", ".join(p.others))
     lines.append(f'<a href="{html.escape(p.url)}">Відкрити в магазині</a>')
     return "\n".join(lines)
 
@@ -185,6 +237,7 @@ NO_STORES_TEXT = f"У тебе вимкнені всі магазини 🙈 У�
 def stores_keyboard(stores: dict[str, Store]) -> InlineKeyboardMarkup:
     btns = [InlineKeyboardButton(text=s.title, callback_data=f"st:{s.key}") for s in stores.values()]
     rows = [[InlineKeyboardButton(text="🛍 Усі бренди разом", callback_data="all")]] if len(stores) > 1 else []
+    rows.append([InlineKeyboardButton(text="🌍 Найвигідніше з усіх країн", callback_data="w")])
     rows += [btns[i:i + 2] for i in range(0, len(btns), 2)]
     rows.append([InlineKeyboardButton(text="⚙️ Магазини / країна", callback_data="settings")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -297,6 +350,11 @@ async def show_list(msg: Message, user_id: int) -> None:
     rows = [buttons[i:i + 5] for i in range(0, len(buttons), 5)]
     await msg.answer("📌 <b>Відстежую:</b>\n\n" + "\n".join(lines) + "\n\nНатисни ❌, щоб прибрати.",
                      reply_markup=InlineKeyboardMarkup(inline_keyboard=rows), disable_web_page_preview=True)
+
+
+@router.message(Command("best"))
+async def cmd_best(msg: Message) -> None:
+    await msg.answer(WORLD_TEXT, reply_markup=world_sections_kb())
 
 
 @router.message(F.text.func(lambda t: bool(URL_RE.search(t))))
@@ -420,6 +478,61 @@ async def cb_all_category(cq: CallbackQuery) -> None:
         await cq.message.answer(f"🔥 <b>{type_name} · {section}</b>: {len(products)} речей зі знижкою\n"
                                 f"{summary}\nСпочатку найбільші знижки 👇{note}")
     await send_page(cq.message, products, offset, f"allc:{sec}:{type_idx}")
+
+
+WORLD_TEXT = ("🌍 <b>Найвигідніше з усіх країн</b>\n"
+              "Шукаю по всіх магазинах в Україні, Австрії, Іспанії та Португалії і показую найбільші знижки.\n"
+              "Для кого шукаємо?")
+
+
+def world_sections_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=s, callback_data=f"ws:{i}") for i, s in enumerate(ALL_SECTIONS)],
+        [InlineKeyboardButton(text="⬅️ Назад", callback_data="stores")],
+    ])
+
+
+@router.callback_query(F.data == "w")
+async def cb_world(cq: CallbackQuery) -> None:
+    await cq.message.edit_text(WORLD_TEXT, reply_markup=world_sections_kb())
+    await cq.answer()
+
+
+@router.callback_query(F.data.startswith("ws:"))
+async def cb_world_section(cq: CallbackQuery) -> None:
+    sec = int(cq.data.split(":")[1])
+    btns = [InlineKeyboardButton(text=name, callback_data=f"wc:{sec}:{i}:0") for i, (name, _) in enumerate(ALL_TYPES)]
+    rows = [btns[i:i + 2] for i in range(0, len(btns), 2)]
+    rows.append([InlineKeyboardButton(text="⬅️ Назад", callback_data="w")])
+    await cq.message.edit_text(f"🌍 <b>Усі країни · {ALL_SECTIONS[sec]}</b>\nЩо шукаємо?",
+                               reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    await cq.answer()
+
+
+@router.callback_query(F.data.startswith("wc:"))
+async def cb_world_category(cq: CallbackQuery) -> None:
+    _, sec, type_idx, offset = cq.data.split(":")
+    sec, type_idx, offset = int(sec), int(type_idx), int(offset)
+    section, type_name = ALL_SECTIONS[sec], ALL_TYPES[type_idx][0]
+    await cq.answer("Шукаю по всіх країнах…")
+    if offset == 0:
+        wait = await cq.message.answer(f"🔎 Збираю знижки: {type_name.lower()} ({section.lower()}) "
+                                       "з усіх країн… це може зайняти до хвилини")
+    products, failed = await cache.discounted_world(section, type_idx)
+    if offset == 0:
+        await wait.delete()
+        note = f"\n⚠️ Не відповіли: {', '.join(failed)}" if failed else ""
+        if not products:
+            await cq.message.answer(f"Зараз немає знижок у категорії «{type_name}» 😔{note}")
+            return
+        by_country: dict[str, int] = {}
+        for p in products:
+            by_country[p.country] = by_country.get(p.country, 0) + 1
+        summary = ", ".join(f"{COUNTRIES[c]['title']}: {n}" for c, n in by_country.items())
+        await cq.message.answer(f"🌍 <b>{type_name} · {section}</b>: {len(products)} речей зі знижкою\n"
+                                f"{summary}\nСпочатку найбільші знижки 👇\n"
+                                f"<i>Зверни увагу: магазини зазвичай доставляють лише по своїй країні.</i>{note}")
+    await send_page(cq.message, products, offset, f"wc:{sec}:{type_idx}")
 
 
 @router.callback_query(F.data.startswith("st:"))

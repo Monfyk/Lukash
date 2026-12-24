@@ -1,6 +1,7 @@
 """Типи одягу і ключові слова, за якими їх впізнаємо в назвах категорій магазинів (укр / англ / нім / ісп / порт).
 
 Слово з префіксом "^" має стояти на початку назви (щоб "shirts" не ловило "T-shirts").
+Слово з префіксом "!" забороняє цей тип (порт. «casacos de malha» — кардигани, а не куртки).
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ TYPES: list[tuple[str, tuple[str, ...]]] = [
     ("Джинси", ("джинс", "jeans", "vaquer", "ganga")),
     ("Штани", ("штан", "trousers", "hose", "pantal", "calças")),
     ("Куртки / пальта", ("куртк", "пальт", "пухов", "верхній одяг", "jacket", "coat", "puffer", "jacke", "mäntel", "mantel",
-                         "chaquet", "abrigo", "cazadora", "plumífer", "casaco", "blusão", "blusões", "parka")),
+                         "chaquet", "abrigo", "cazadora", "plumífer", "casaco", "blusão", "blusões", "parka", "!malha")),
     ("Светри / трикотаж", ("светр", "трикотаж", "в’язан", "кардиган", "джемпер",
                            "jumper", "cardigan", "knitwear", "sweater", "pullover", "strick",
                            "jersey", "jersé", "punto", "cárdigan", "malha", "camisola")),
@@ -32,14 +33,18 @@ SALE_WORDS = ("розпродаж", "спеціальна пропозиція",
 EXCLUDE = ("socken", "strumpf", "unterwäsche", "business", "шкарпет", "білизн",
            "calcetin", "meias", "ropa interior", "roupa interior", "lencer")
 
-ALL_WORDS = tuple(w for _, ws in TYPES for w in ws) + SALE_WORDS
+ALL_WORDS = tuple(w for _, ws in TYPES for w in ws if not w.startswith("!")) + SALE_WORDS
 
 
 def name_matches(name: str, words: tuple[str, ...]) -> bool:
     n = name.strip().lower()
     if any(x in n for x in EXCLUDE):
         return False
+    if any(w.startswith("!") and w[1:] in n for w in words):
+        return False
     for w in words:
+        if w.startswith("!"):
+            continue
         if w.startswith("^"):
             if n.startswith(w[1:]):
                 return True

@@ -30,6 +30,8 @@ class Product:
     currency: str = "UAH"
     image: str | None = None
     colors: list[str] = field(default_factory=list)
+    country: str | None = None  # заповнюється в пошуку «з усіх країн»
+    others: list[str] = field(default_factory=list)  # ціни тієї ж речі в інших країнах
 
     @property
     def on_sale(self) -> bool:

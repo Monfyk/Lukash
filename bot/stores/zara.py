@@ -60,8 +60,14 @@ class Zara(Store):
             if not section:
                 continue
             for sub in top.get("subcategories", []):
-                if (sub.get("name") or "").strip().upper() not in COLLECTION_NAMES:
+                sub_name = (sub.get("name") or "").strip().upper()  # «КОЛЕКЦІЯ», «НОВА КОЛЕКЦІЯ», «COLLECTION»…
+                if not any(w in sub_name for w in COLLECTION_NAMES):
                     continue
+                # іноді колекція вкладена ще раз: «НОВА КОЛЕКЦІЯ» → «КОЛЕКЦІЯ» → типи одягу
+                inner = [c for c in sub.get("subcategories", [])
+                         if (c.get("name") or "").strip().upper() in COLLECTION_NAMES]
+                if inner:
+                    sub = inner[0]
                 for cat in sub.get("subcategories", []):
                     name = (cat.get("name") or "").strip()
                     if cat.get("layout") != "products-category-view" or not name:
