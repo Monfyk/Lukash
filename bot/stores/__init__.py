@@ -14,7 +14,7 @@ __all__ = ["Category", "Product", "Store", "StoreError", "format_price", "make_c
 # Країни: які магазини там працюють і з якою локаллю сайту
 COUNTRIES: dict[str, dict] = {
     "ua": {"title": "🇺🇦 Україна", "zara": "ua/uk", "newyorker": ("ua", "UK"), "lpp": "ua/uk",
-           "lpp_brands": ["reserved", "cropp", "house", "mohito"]},
+           "lpp_brands": ["reserved", "cropp", "house", "mohito", "sinsay"]},
     "at": {"title": "🇦🇹 Австрія", "zara": "at/en", "newyorker": ("at", "EN"), "lpp": "at/de",
            "lpp_brands": ["reserved"], "canda": "at/de"},
     "es": {"title": "🇪🇸 Іспанія", "zara": "es/en", "newyorker": ("es", "EN"), "lpp": "es/es",
@@ -27,6 +27,7 @@ LPP_BRANDS = {
     "cropp": ("Cropp", "cropp.com"),
     "house": ("House", "housebrand.com"),
     "mohito": ("Mohito", "mohito.com"),
+    "sinsay": ("Sinsay", "sinsay.com"),
 }
 
 

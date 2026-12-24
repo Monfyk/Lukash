@@ -2,7 +2,7 @@
 
 Бот збирає знижки з сайтів одягу і стежить за цінами на речі, які ти йому надіслав.
 
-**Магазини:** 🇺🇦 Україна — Zara, New Yorker, Reserved, Cropp, House, Mohito; 🇦🇹 Австрія — Zara, New Yorker, Reserved, C&A; 🇪🇸 Іспанія — Zara, New Yorker, Reserved, Cropp, House, Mohito, C&A; 🇵🇹 Португалія — Zara, New Yorker, Reserved. Країну й галочки магазинів кожен обирає в ⚙️ Налаштуваннях.
+**Магазини:** 🇺🇦 Україна — Zara, New Yorker, Reserved, Cropp, House, Mohito, Sinsay; 🇦🇹 Австрія — Zara, New Yorker, Reserved, C&A; 🇪🇸 Іспанія — Zara, New Yorker, Reserved, Cropp, House, Mohito, C&A; 🇵🇹 Португалія — Zara, New Yorker, Reserved. Країну й галочки магазинів кожен обирає в ⚙️ Налаштуваннях.
 
 ## Що вміє
 

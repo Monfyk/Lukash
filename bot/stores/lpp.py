@@ -16,6 +16,10 @@ from ..categories import ALL_WORDS, name_matches
 from .base import Category, Product, Store, StoreError
 
 GENDER = {"WOMAN": "Жінки", "WOMEN": "Жінки", "MAN": "Чоловіки", "MEN": "Чоловіки"}
+# Новіший движок (Sinsay) не має system_name у статей — впізнаємо за назвою
+GENDER_NAMES = {"жінка": "Жінки", "жінки": "Жінки", "mujer": "Жінки", "damen": "Жінки", "frau": "Жінки",
+                "чоловік": "Чоловіки", "чоловіки": "Чоловіки", "hombre": "Чоловіки", "herren": "Чоловіки",
+                "mann": "Чоловіки"}
 CLOTHES = {"CLOTHES", "ALL"}
 CATEGORIES_TTL = 6 * 3600
 
@@ -29,6 +33,23 @@ def _decode_at(text: str, marker: str, start: str):
         return json.JSONDecoder().raw_decode(text, text.index(start, i))[0]
     except ValueError:
         return None
+
+
+def _normalize(node):
+    """systemName/displayMode (новий движок) -> system_name/display_mode (старий)."""
+    if isinstance(node, list):
+        return [_normalize(x) for x in node]
+    if isinstance(node, dict):
+        out = {k: _normalize(v) for k, v in node.items()}
+        out.setdefault("system_name", out.get("systemName"))
+        out.setdefault("display_mode", out.get("displayMode"))
+        return out
+    return node
+
+
+def _gender(node: dict) -> str | None:
+    return GENDER.get((node.get("system_name") or "").strip().upper()) or \
+        GENDER_NAMES.get((node.get("name") or "").strip().lower())
 
 
 def _num(value) -> float | None:
@@ -67,20 +88,22 @@ class LPPStore(Store):
         if self._cats and time.time() - self._cats_at < CATEGORIES_TTL:
             return self._cats
         html = await self._html(self.base)
-        tree = (_decode_at(html, '{"tree":[', "{") or {}).get("tree") or []
+        tree = _normalize((_decode_at(html, '{"tree":[', "{") or {}).get("tree") or [])
         found: list[tuple[str, dict]] = []
 
         def take(parent: dict, section: str):
             for c in parent.get("children") or []:
                 found.append((section, c))
 
-        genders = [n for n in tree if (n.get("system_name") or "").strip().upper() in GENDER]
+        genders = [n for n in tree if _gender(n)]
         for g in genders:
-            section = GENDER[g["system_name"].strip().upper()]
+            section = _gender(g)
             clothes = [c for c in g.get("children") or []
                        if (c.get("system_name") or "").strip().upper() in CLOTHES
                        or (c.get("name") or "").strip().lower() == "одяг"]
-            for parent in clothes or [g]:
+            # у новому движку підкатегорій «Одягу» в меню немає, але типи лежать прямо під статтю
+            parents = [c for c in clothes if c.get("children")] or [g]
+            for parent in parents:
                 take(parent, section)
         if not genders:  # бренд лише для одної статі (Mohito)
             for n in tree:
