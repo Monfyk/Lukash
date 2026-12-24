@@ -36,7 +36,7 @@ if [ ! -f "$DIR/.env" ]; then
   cat > "$DIR/.env" <<ENV
 BOT_TOKEN=$TOKEN
 CHECK_INTERVAL_MIN=30
-DEFAULT_COUNTRY=ua
+DEFAULT_COUNTRY=${DEFAULT_COUNTRY:-at}
 DB_PATH=$DIR/data/bot.db
 ENV
   chmod 600 "$DIR/.env"
