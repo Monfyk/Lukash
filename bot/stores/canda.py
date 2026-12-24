@@ -15,7 +15,10 @@ from .base import Category, Product, Store, StoreError
 
 BASE = "https://www.c-and-a.com"
 IMG = BASE + "/img/product/q_auto:good,w_750,h_1125,c_pad"
-GENDER_PAGES = {"Жінки": "damen", "Чоловіки": "herren"}
+# Мова сайту -> (слаг жінок, слаг чоловіків)
+GENDER_SLUGS = {"de": ("damen", "herren"), "es": ("mujer", "hombre"), "en": ("women", "men")}
+CLOTHES_TITLES = ("bekleidung", "clothing", "ropa")
+SALE_TITLES = ("sale", "promo")
 CATEGORIES_TTL = 6 * 3600
 
 
@@ -59,9 +62,10 @@ class CandA(Store):
     async def categories(self) -> list[Category]:
         if self._cats and time.time() - self._cats_at < CATEGORIES_TTL:
             return self._cats
-        html = await self._html(f"{BASE}/{self.locale}/shop/damen")
+        women, men = GENDER_SLUGS[self.locale.split("/")[-1]]
+        html = await self._html(f"{BASE}/{self.locale}/shop/{women}")
         nav = (_state(html).get("navigation") or {}).get("navigation") or {}
-        gender_by_url = {f"/{self.locale}/shop/{slug}": section for section, slug in GENDER_PAGES.items()}
+        gender_by_url = {f"/{self.locale}/shop/{women}": "Жінки", f"/{self.locale}/shop/{men}": "Чоловіки"}
         cats, urls = [], {}
         for top in nav.get("navigationItems") or []:
             section = gender_by_url.get((top.get("target") or {}).get("url"))
@@ -70,10 +74,10 @@ class CandA(Store):
             for child in self._children(top):
                 title = (child.get("title") or "").strip()
                 url = (child.get("target") or {}).get("url")
-                if title.lower() in ("bekleidung", "clothing"):
+                if title.lower() in CLOTHES_TITLES:
                     for c in self._children(child):
                         self._add(cats, urls, section, c)
-                elif title.lower() == "sale" and url:
+                elif title.lower() in SALE_TITLES and url:
                     self._add(cats, urls, section, child, name="Sale (усе зі знижкою)")
         if not cats:
             raise StoreError("Не вдалося отримати категорії C&A")

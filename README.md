@@ -2,7 +2,7 @@
 
 Бот збирає знижки з сайтів одягу і стежить за цінами на речі, які ти йому надіслав.
 
-**Магазини:** 🇺🇦 Україна — Zara, New Yorker, Reserved, Cropp, House, Mohito; 🇦🇹 Австрія — Zara, New Yorker, Reserved, C&A. Країну й галочки магазинів кожен обирає в ⚙️ Налаштуваннях.
+**Магазини:** 🇺🇦 Україна — Zara, New Yorker, Reserved, Cropp, House, Mohito; 🇦🇹 Австрія — Zara, New Yorker, Reserved, C&A; 🇪🇸 Іспанія — Zara, New Yorker, Reserved, Cropp, House, Mohito, C&A; 🇵🇹 Португалія — Zara, New Yorker, Reserved. Країну й галочки магазинів кожен обирає в ⚙️ Налаштуваннях.
 
 ## Що вміє
 
@@ -95,7 +95,7 @@ Variables: `BOT_TOKEN` → Settings → додати Volume з mount path `/app/
 |---|---|---|
 | `BOT_TOKEN` | — | токен від @BotFather (обов'язково) |
 | `CHECK_INTERVAL_MIN` | `30` | як часто перевіряти відстежувані речі |
-| `DEFAULT_COUNTRY` | `ua` | країна для нових користувачів (`ua` або `at`); кожен може змінити її в ⚙️ Налаштуваннях |
+| `DEFAULT_COUNTRY` | `ua` | країна для нових користувачів (`ua`, `at`, `es` або `pt`); кожен може змінити її в ⚙️ Налаштуваннях |
 | `DB_PATH` | `data/bot.db` | файл бази SQLite |
 | `DATABASE_URL` | — | Postgres (Neon, Supabase…). Якщо задано — використовується замість SQLite |
 | `WEBHOOK_BASE` | — | публічна адреса для режиму вебхука (на Render задається сама через `RENDER_EXTERNAL_URL`) |

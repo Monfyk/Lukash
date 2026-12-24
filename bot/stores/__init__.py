@@ -17,6 +17,10 @@ COUNTRIES: dict[str, dict] = {
            "lpp_brands": ["reserved", "cropp", "house", "mohito"]},
     "at": {"title": "🇦🇹 Австрія", "zara": "at/en", "newyorker": ("at", "EN"), "lpp": "at/de",
            "lpp_brands": ["reserved"], "canda": "at/de"},
+    "es": {"title": "🇪🇸 Іспанія", "zara": "es/en", "newyorker": ("es", "EN"), "lpp": "es/es",
+           "lpp_brands": ["reserved", "cropp", "house", "mohito"], "canda": "es/es"},
+    "pt": {"title": "🇵🇹 Португалія", "zara": "pt/en", "newyorker": ("pt", "EN"), "lpp": "pt/pt",
+           "lpp_brands": ["reserved"]},  # Cropp, House, Mohito в Португалії онлайн не продають
 }
 LPP_BRANDS = {
     "reserved": ("Reserved", "reserved.com"),
