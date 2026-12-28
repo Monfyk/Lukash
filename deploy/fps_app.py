@@ -16,6 +16,28 @@ URL = f"https://codeload.github.com/monfyk/lukash/tar.gz/refs/heads/{BRANCH}"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "salebot")
 DEPS = os.path.join(HERE, ".pydeps")
+
+
+class _Tee:
+    """Дублює вивід у boot.log, щоб його можна було прочитати через файловий менеджер / API панелі."""
+
+    def __init__(self, stream, path):
+        self.stream, self.file = stream, open(path, "a", encoding="utf-8", buffering=1)
+
+    def write(self, data):
+        self.stream.write(data)
+        self.file.write(data)
+
+    def flush(self):
+        self.stream.flush()
+        self.file.flush()
+
+
+_log = os.path.join(HERE, "boot.log")
+if os.path.exists(_log) and os.path.getsize(_log) > 200_000:
+    os.remove(_log)
+sys.stdout = _Tee(sys.stdout, _log)
+sys.stderr = _Tee(sys.stderr, _log)
 SKIP = {"asyncpg"}  # база тут — файл SQLite, Postgres-драйвер лише забирає пам'ять і диск
 
 # Налаштування з /home/container/.env (токен тощо), якщо їх не задано в панелі
@@ -51,8 +73,12 @@ reqs = [r.strip() for r in open(os.path.join(SRC, "requirements.txt"), encoding=
         if r.strip() and not r.startswith("#") and r.split("=")[0].split(">")[0].split("<")[0].strip().lower() not in SKIP]
 marker = os.path.join(DEPS, ".installed")
 if not os.path.exists(marker) or open(marker).read() != "\n".join(reqs):  # ставимо лише коли список змінився
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
-                           "--no-cache-dir", "--upgrade", "--target", DEPS, *reqs])
+    res = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
+                          "--no-cache-dir", "--upgrade", "--target", DEPS, *reqs],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    print(res.stdout[-4000:], flush=True)
+    if res.returncode != 0:
+        raise SystemExit(f"pip завершився з кодом {res.returncode}")
     with open(marker, "w") as f:
         f.write("\n".join(reqs))
 
