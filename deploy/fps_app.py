@@ -38,7 +38,6 @@ if os.path.exists(_log) and os.path.getsize(_log) > 200_000:
     os.remove(_log)
 sys.stdout = _Tee(sys.stdout, _log)
 sys.stderr = _Tee(sys.stderr, _log)
-SKIP = {"asyncpg"}  # база тут — файл SQLite, Postgres-драйвер лише забирає пам'ять і диск
 
 # Налаштування з /home/container/.env (токен тощо), якщо їх не задано в панелі
 _env = os.path.join(HERE, ".env")
@@ -69,18 +68,26 @@ except Exception as e:  # GitHub недоступний — запускаємо
         raise
 
 print("==> Встановлюю бібліотеки", flush=True)
-reqs = [r.strip() for r in open(os.path.join(SRC, "requirements.txt"), encoding="utf-8")
-        if r.strip() and not r.startswith("#") and r.split("=")[0].split(">")[0].split("<")[0].strip().lower() not in SKIP]
-marker = os.path.join(DEPS, ".installed")
-if not os.path.exists(marker) or open(marker).read() != "\n".join(reqs):  # ставимо лише коли список змінився
+# Точний список пакетів (deploy/fps-requirements.txt): ставимо по одному і без розбору залежностей,
+# бо на безкоштовному тарифі лише 128 МБ пам'яті і повний pip-резолвер не вміщається.
+pinned = os.path.join(SRC, "deploy", "fps-requirements.txt")
+reqs = [r.strip() for r in open(pinned, encoding="utf-8") if r.strip() and not r.startswith("#")]
+done_path = os.path.join(DEPS, ".installed")
+done = set(open(done_path).read().split()) if os.path.exists(done_path) else set()
+os.makedirs(DEPS, exist_ok=True)
+for req in reqs:
+    if req in done:
+        continue
+    print(f"    pip {req}", flush=True)
     res = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
-                          "--no-cache-dir", "--upgrade", "--target", DEPS, *reqs],
+                          "--no-cache-dir", "--no-deps", "--no-compile", "--upgrade", "--target", DEPS, req],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    print(res.stdout[-4000:], flush=True)
     if res.returncode != 0:
-        raise SystemExit(f"pip завершився з кодом {res.returncode}")
-    with open(marker, "w") as f:
-        f.write("\n".join(reqs))
+        print(res.stdout[-3000:], flush=True)
+        raise SystemExit(f"pip {req} завершився з кодом {res.returncode}")
+    done.add(req)
+    with open(done_path, "w") as f:
+        f.write("\n".join(sorted(done)))
 
 os.makedirs(os.path.join(HERE, "data"), exist_ok=True)
 os.environ.setdefault("DB_PATH", os.path.join(HERE, "data", "bot.db"))  # база лежить поза кодом і не губиться
