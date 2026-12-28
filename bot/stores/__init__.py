@@ -17,11 +17,11 @@ COUNTRIES: dict[str, dict] = {
     "ua": {"title": "🇺🇦 Україна", "zara": "ua/uk", "newyorker": ("ua", "UK"), "lpp": "ua/uk",
            "lpp_brands": ["reserved", "cropp", "house", "mohito", "sinsay"]},
     "at": {"title": "🇦🇹 Австрія", "zara": "at/en", "newyorker": ("at", "EN"), "lpp": "at/de",
-           "lpp_brands": ["reserved"], "canda": "at/de"},
+           "lpp_brands": ["reserved"], "canda": "at/de", "mango": ("at", "de")},
     "es": {"title": "🇪🇸 Іспанія", "zara": "es/en", "newyorker": ("es", "EN"), "lpp": "es/es",
-           "lpp_brands": ["reserved", "cropp", "house", "mohito"], "canda": "es/es"},
+           "lpp_brands": ["reserved", "cropp", "house", "mohito"], "canda": "es/es", "mango": ("es", "es")},
     "pt": {"title": "🇵🇹 Португалія", "zara": "pt/en", "newyorker": ("pt", "EN"), "lpp": "pt/pt",
-           "lpp_brands": ["reserved"]},  # Cropp, House, Mohito в Португалії онлайн не продають
+           "lpp_brands": ["reserved"], "mango": ("pt", "pt")},  # Cropp, House, Mohito в Португалії онлайн не продають
 }
 LPP_BRANDS = {
     "reserved": ("Reserved", "reserved.com"),
@@ -44,12 +44,14 @@ def build_stores(client: httpx.AsyncClient, country: str = "ua") -> dict[str, St
         stores.append(LPPStore(client, key, title, domain, cfg["lpp"]))
     if cfg.get("canda"):
         stores.append(CandA(client, cfg["canda"]))
+    if cfg.get("mango"):
+        stores.append(Mango(client, *cfg["mango"]))
     return {s.key: s for s in stores}
 
 
 def build_link_only(client: httpx.AsyncClient) -> dict[str, Store]:
     """Магазини лише для відстеження за посиланням (без каталогу знижок у меню)."""
-    return {s.key: s for s in [Mango(client)]}
+    return {}
 
 
 def store_for_url(stores: dict[str, Store], url: str) -> Store | None:
