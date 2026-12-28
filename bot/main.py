@@ -5,22 +5,23 @@ import dataclasses
 import hashlib
 import html
 import logging
-import os
 import re
-import ssl
 import time
 
-from aiogram import Bot, Dispatcher, F, Router
-from aiogram.client.default import DefaultBotProperties
-from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.filters import Command, CommandStart
-from aiogram.types import (
+from .tg import (
+    Bot,
     CallbackQuery,
+    Dispatcher,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
     Message,
     ReplyKeyboardMarkup,
+    Router,
+    command,
+    data_is,
+    data_prefix,
+    text_is,
 )
 
 from . import config
@@ -97,14 +98,26 @@ class Cache:
     def __init__(self) -> None:
         self.results: dict[tuple, tuple[float, list[Product]]] = {}
         self.urls: dict[str, tuple[str, str]] = {}  # short -> (store, url)
+        self._sem: asyncio.Semaphore | None = None
+
+    @property
+    def sem(self) -> asyncio.Semaphore:
+        """Обмежує, скільки сторінок магазинів одночасно в пам'яті (важливо на дешевих хостингах)."""
+        if self._sem is None:
+            self._sem = asyncio.Semaphore(config.MAX_PARALLEL)
+        return self._sem
 
     async def discounted(self, store: Store, cat_id: str) -> list[Product]:
         key = (id(store), cat_id)  # окремо для кожної країни
         hit = self.results.get(key)
         if hit and time.time() - hit[0] < RESULTS_TTL:
             return hit[1]
-        products = await store.discounted(cat_id)
-        self.results[key] = (time.time(), products)
+        async with self.sem:
+            hit = self.results.get(key)  # поки чекали черги, інший запит міг уже завантажити
+            if hit and time.time() - hit[0] < RESULTS_TTL:
+                return hit[1]
+            products = await store.discounted(cat_id)
+        self._store(key, products)
         return products
 
     async def discounted_all(self, stores: dict[str, Store], section: str,
@@ -117,8 +130,9 @@ class Cache:
         words = ALL_TYPES[type_idx][1]
 
         async def one(store: Store) -> list[Product]:
-            cats = [c for c in await store.categories()
-                    if c.section == section and name_matches(c.name, words)]
+            async with self.sem:
+                all_cats = await store.categories()
+            cats = [c for c in all_cats if c.section == section and name_matches(c.name, words)]
             found: list[Product] = []
             for c in cats:
                 found += await self.discounted(store, c.id)
@@ -137,7 +151,7 @@ class Cache:
                 merged.setdefault(p.url, p)
         products = sorted(merged.values(), key=lambda p: p.discount, reverse=True)
         if not failed:
-            self.results[key] = (time.time(), products)
+            self._store(key, products)
         return products, failed
 
     async def discounted_world(self, section: str, type_idx: int) -> tuple[list[Product], list[str]]:
@@ -160,8 +174,17 @@ class Cache:
             best.append(top)
         return sorted(best, key=lambda p: p.discount, reverse=True), failed
 
+    def _store(self, key: tuple, products: list[Product]) -> None:
+        """Зберегти результат і викинути застарілі (щоб пам'ять не росла з часом)."""
+        now = time.time()
+        for k in [k for k, (t, _) in self.results.items() if now - t > RESULTS_TTL]:
+            del self.results[k]
+        self.results[key] = (now, products)
+
     def short(self, store: str, url: str) -> str:
         s = hashlib.sha1(url.encode()).hexdigest()[:12]
+        if len(self.urls) > 20000:  # старі кнопки «Стежити» перестануть працювати — це нормально
+            self.urls.clear()
         self.urls[s] = (store, url)
         return s
 
@@ -288,7 +311,7 @@ async def track_url(msg: Message, user_id: int, url: str) -> None:
 
 
 # ---------- команди ----------
-@router.message(CommandStart())
+@router.message(command("start"))
 async def cmd_start(msg: Message) -> None:
     await msg.answer(
         "Привіт! 👋 Я шукаю знижки на одяг.\n\n"
@@ -301,15 +324,15 @@ async def cmd_start(msg: Message) -> None:
                          reply_markup=country_keyboard())
 
 
-@router.message(Command("settings"))
-@router.message(F.text == BTN_SETTINGS)
+@router.message(command("settings"))
+@router.message(text_is(BTN_SETTINGS))
 async def cmd_settings(msg: Message) -> None:
     text, kb = await settings_view(msg.from_user.id)
     await msg.answer(text, reply_markup=kb)
 
 
-@router.message(Command("help"))
-@router.message(F.text == BTN_HELP)
+@router.message(command("help"))
+@router.message(text_is(BTN_HELP))
 async def cmd_help(msg: Message) -> None:
     country, _ = await user_settings(msg.from_user.id)
     stores = await user_stores(msg.from_user.id)
@@ -318,8 +341,8 @@ async def cmd_help(msg: Message) -> None:
                      reply_markup=MAIN_KB)
 
 
-@router.message(Command("sales"))
-@router.message(F.text == BTN_SALES)
+@router.message(command("sales"))
+@router.message(text_is(BTN_SALES))
 async def cmd_sales(msg: Message) -> None:
     stores = await user_stores(msg.from_user.id)
     if not stores:
@@ -328,8 +351,8 @@ async def cmd_sales(msg: Message) -> None:
     await msg.answer(SALES_TEXT, reply_markup=stores_keyboard(stores))
 
 
-@router.message(Command("list"))
-@router.message(F.text == BTN_TRACKED)
+@router.message(command("list"))
+@router.message(text_is(BTN_TRACKED))
 async def cmd_list(msg: Message) -> None:
     await show_list(msg, msg.from_user.id)
 
@@ -352,12 +375,12 @@ async def show_list(msg: Message, user_id: int) -> None:
                      reply_markup=InlineKeyboardMarkup(inline_keyboard=rows), disable_web_page_preview=True)
 
 
-@router.message(Command("best"))
+@router.message(command("best"))
 async def cmd_best(msg: Message) -> None:
     await msg.answer(WORLD_TEXT, reply_markup=world_sections_kb())
 
 
-@router.message(F.text.func(lambda t: bool(URL_RE.search(t))))
+@router.message(lambda m: bool(m.text and URL_RE.search(m.text)))
 async def on_url(msg: Message) -> None:
     url = URL_RE.search(msg.text).group(0)
     await track_url(msg, msg.from_user.id, url)
@@ -382,7 +405,7 @@ async def send_page(msg: Message, products: list[Product], offset: int, more_cb:
         await msg.answer("Ще є 👇", reply_markup=kb)
 
 
-@router.callback_query(F.data == "stores")
+@router.callback_query(data_is("stores"))
 async def cb_stores(cq: CallbackQuery) -> None:
     stores = await user_stores(cq.from_user.id)
     if not stores:
@@ -392,20 +415,20 @@ async def cb_stores(cq: CallbackQuery) -> None:
     await cq.answer()
 
 
-@router.callback_query(F.data == "settings")
+@router.callback_query(data_is("settings"))
 async def cb_settings(cq: CallbackQuery) -> None:
     text, kb = await settings_view(cq.from_user.id)
     await cq.message.edit_text(text, reply_markup=kb)
     await cq.answer()
 
 
-@router.callback_query(F.data == "cty")
+@router.callback_query(data_is("cty"))
 async def cb_country_menu(cq: CallbackQuery) -> None:
     await cq.message.edit_text("🌍 Обери країну:", reply_markup=country_keyboard())
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("setc:"))
+@router.callback_query(data_prefix("setc:"))
 async def cb_set_country(cq: CallbackQuery) -> None:
     country = cq.data.split(":", 1)[1]
     if country not in registry:
@@ -417,7 +440,7 @@ async def cb_set_country(cq: CallbackQuery) -> None:
     await cq.message.edit_text(text, reply_markup=kb)
 
 
-@router.callback_query(F.data.startswith("tg:"))
+@router.callback_query(data_prefix("tg:"))
 async def cb_toggle_store(cq: CallbackQuery) -> None:
     key = cq.data.split(":", 1)[1]
     country, disabled = await user_settings(cq.from_user.id)
@@ -431,7 +454,7 @@ async def cb_toggle_store(cq: CallbackQuery) -> None:
     await cq.answer(f"{titles[key]}: {'вимкнено ⬜' if key in disabled else 'увімкнено ✅'}")
 
 
-@router.callback_query(F.data == "all")
+@router.callback_query(data_is("all"))
 async def cb_all(cq: CallbackQuery) -> None:
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=s, callback_data=f"alls:{i}") for i, s in enumerate(ALL_SECTIONS)],
@@ -441,7 +464,7 @@ async def cb_all(cq: CallbackQuery) -> None:
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("alls:"))
+@router.callback_query(data_prefix("alls:"))
 async def cb_all_section(cq: CallbackQuery) -> None:
     sec = int(cq.data.split(":")[1])
     btns = [InlineKeyboardButton(text=name, callback_data=f"allc:{sec}:{i}:0") for i, (name, _) in enumerate(ALL_TYPES)]
@@ -452,7 +475,7 @@ async def cb_all_section(cq: CallbackQuery) -> None:
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("allc:"))
+@router.callback_query(data_prefix("allc:"))
 async def cb_all_category(cq: CallbackQuery) -> None:
     _, sec, type_idx, offset = cq.data.split(":")
     sec, type_idx, offset = int(sec), int(type_idx), int(offset)
@@ -492,13 +515,13 @@ def world_sections_kb() -> InlineKeyboardMarkup:
     ])
 
 
-@router.callback_query(F.data == "w")
+@router.callback_query(data_is("w"))
 async def cb_world(cq: CallbackQuery) -> None:
     await cq.message.edit_text(WORLD_TEXT, reply_markup=world_sections_kb())
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("ws:"))
+@router.callback_query(data_prefix("ws:"))
 async def cb_world_section(cq: CallbackQuery) -> None:
     sec = int(cq.data.split(":")[1])
     btns = [InlineKeyboardButton(text=name, callback_data=f"wc:{sec}:{i}:0") for i, (name, _) in enumerate(ALL_TYPES)]
@@ -509,7 +532,7 @@ async def cb_world_section(cq: CallbackQuery) -> None:
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("wc:"))
+@router.callback_query(data_prefix("wc:"))
 async def cb_world_category(cq: CallbackQuery) -> None:
     _, sec, type_idx, offset = cq.data.split(":")
     sec, type_idx, offset = int(sec), int(type_idx), int(offset)
@@ -535,7 +558,7 @@ async def cb_world_category(cq: CallbackQuery) -> None:
     await send_page(cq.message, products, offset, f"wc:{sec}:{type_idx}")
 
 
-@router.callback_query(F.data.startswith("st:"))
+@router.callback_query(data_prefix("st:"))
 async def cb_store(cq: CallbackQuery) -> None:
     store = (await user_stores(cq.from_user.id)).get(cq.data.split(":", 1)[1])
     if not store:
@@ -556,7 +579,7 @@ async def cb_store(cq: CallbackQuery) -> None:
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("sec:"))
+@router.callback_query(data_prefix("sec:"))
 async def cb_section(cq: CallbackQuery) -> None:
     _, key, idx = cq.data.split(":")
     store = (await user_stores(cq.from_user.id)).get(key)
@@ -575,7 +598,7 @@ async def cb_section(cq: CallbackQuery) -> None:
     await cq.answer()
 
 
-@router.callback_query(F.data.startswith("cat:"))
+@router.callback_query(data_prefix("cat:"))
 async def cb_category(cq: CallbackQuery) -> None:
     _, key, cat_id, offset = cq.data.split(":")
     offset = int(offset)
@@ -599,7 +622,7 @@ async def cb_category(cq: CallbackQuery) -> None:
     await send_page(cq.message, products, offset, f"cat:{key}:{cat_id}")
 
 
-@router.callback_query(F.data.startswith("trk:"))
+@router.callback_query(data_prefix("trk:"))
 async def cb_track(cq: CallbackQuery) -> None:
     hit = cache.urls.get(cq.data.split(":", 1)[1])
     if not hit:
@@ -609,7 +632,7 @@ async def cb_track(cq: CallbackQuery) -> None:
     await track_url(cq.message, cq.from_user.id, hit[1])
 
 
-@router.callback_query(F.data.startswith("del:"))
+@router.callback_query(data_prefix("del:"))
 async def cb_delete(cq: CallbackQuery) -> None:
     ok = await db.delete(cq.from_user.id, int(cq.data.split(":", 1)[1]))
     await cq.answer("Прибрав ✅" if ok else "Вже прибрано")
@@ -619,17 +642,6 @@ async def cb_delete(cq: CallbackQuery) -> None:
 
 
 # ---------- запуск ----------
-def make_tg_session() -> AiohttpSession:
-    """Сесія Telegram, що поважає HTTPS_PROXY і SSL_CERT_FILE (корпоративні мережі, проксі)."""
-    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
-    session = AiohttpSession(proxy=proxy) if proxy else AiohttpSession()
-    cafile = os.environ.get("SSL_CERT_FILE")
-    if cafile and os.path.exists(cafile):
-        session._connector_init["ssl"] = ssl.create_default_context(cafile=cafile)
-    return session
-
-
-
 async def health(_request):
     from aiohttp import web
 
@@ -646,43 +658,47 @@ async def main() -> None:
     await db.connect()
     client = make_client()
     for country in COUNTRIES:
-        registry[country] = build_stores(client, country)
+        registry[country] = {k: st for k, st in build_stores(client, country).items() if k not in config.SKIP_STORES}
         for key, st in registry[country].items():
             titles.setdefault(key, st.title)
 
-    bot = Bot(config.BOT_TOKEN, session=make_tg_session(), default=DefaultBotProperties(parse_mode="HTML"))
-    dp = Dispatcher()
-    dp.include_router(router)
+    bot = Bot(config.BOT_TOKEN)
+    dp = Dispatcher(bot, router)
 
     watcher = asyncio.create_task(watch_loop(bot, db, any_stores(), config.CHECK_INTERVAL_MIN))
     try:
         if config.WEBHOOK_BASE:
             await run_webhook(bot, dp)
         else:
-            await bot.delete_webhook(drop_pending_updates=True)
-            await dp.start_polling(bot)
+            await dp.start_polling()
     finally:
         watcher.cancel()
         await client.aclose()
         await db.close()
-        await bot.session.close()
+        await bot.close()
 
 
 async def run_webhook(bot: Bot, dp: Dispatcher) -> None:
     """Режим вебхука: Telegram сам надсилає оновлення на сервер (потрібно для хостингів, що «засинають»)."""
-    from aiogram.webhook.aiohttp_server import SimpleRequestHandler
     from aiohttp import web
 
     secret = hashlib.sha256(config.BOT_TOKEN.encode()).hexdigest()[:32]
+
+    async def on_update(request):
+        if request.headers.get("X-Telegram-Bot-Api-Secret-Token") != secret:
+            return web.Response(status=401)
+        dp.feed_background(await request.json())
+        return web.Response(text="ok")
+
     app = web.Application()
     app.router.add_get("/", health)
     app.router.add_get("/health", health)
-    SimpleRequestHandler(dispatcher=dp, bot=bot, secret_token=secret).register(app, path="/tg")
+    app.router.add_post("/tg", on_update)
     runner = web.AppRunner(app)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", config.PORT).start()
-    await bot.set_webhook(f"{config.WEBHOOK_BASE}/tg", secret_token=secret, drop_pending_updates=False,
-                          allowed_updates=dp.resolve_used_update_types())
+    await bot.set_webhook(f"{config.WEBHOOK_BASE}/tg", secret_token=secret,
+                          allowed_updates=["message", "callback_query"])
     log.info("Webhook mode: %s/tg, port %s", config.WEBHOOK_BASE, config.PORT)
     pinger = asyncio.create_task(keep_awake(f"{config.WEBHOOK_BASE}/health"))
     try:

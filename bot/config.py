@@ -27,3 +27,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL", "")
 # Режим вебхука: публічна адреса сервісу. На Render підставляється автоматично (RENDER_EXTERNAL_URL)
 WEBHOOK_BASE = (os.environ.get("WEBHOOK_BASE") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
 PORT = int(os.environ.get("PORT", "8080"))
+# Скільки сторінок магазинів завантажувати й розбирати одночасно (на 128 МБ пам'яті — 1)
+MAX_PARALLEL = max(1, int(os.environ.get("MAX_PARALLEL", "6")))
+# Магазини, які не вмикати на цьому сервері, через кому (напр. "sinsay" — його сторінки займають багато пам'яті)
+SKIP_STORES = {k.strip() for k in os.environ.get("SKIP_STORES", "").split(",") if k.strip()}

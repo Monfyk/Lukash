@@ -4,8 +4,7 @@ import asyncio
 import html
 import logging
 
-from aiogram import Bot
-from aiogram.exceptions import TelegramForbiddenError
+from .tg import Bot, TelegramForbiddenError
 
 from .db import DB
 from .stores import Store, StoreError, format_price
