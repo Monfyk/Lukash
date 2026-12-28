@@ -95,6 +95,16 @@ os.environ.setdefault("DEFAULT_COUNTRY", "at")
 sys.path[:0] = [DEPS, SRC]
 os.chdir(SRC)
 
+_probe = os.path.join(HERE, "probe.py")
+if os.path.exists(_probe):  # разовий скрипт діагностики (кладе розробник через панель), потім видаляється
+    print("==> probe.py", flush=True)
+    try:
+        subprocess.run([sys.executable, _probe], cwd=SRC, env={**os.environ, "PYTHONPATH": os.pathsep.join([DEPS, SRC])},
+                       stdout=sys.stdout.file, stderr=subprocess.STDOUT, timeout=240)
+    except Exception as e:  # noqa: BLE001
+        print("probe failed:", e, flush=True)
+    os.remove(_probe)
+
 if os.path.exists(os.path.join(HERE, "sitecheck")):  # разова діагностика сайтів (файл-прапорець)
     subprocess.run([sys.executable, "-m", "tools.sitecheck"], cwd=SRC,
                    env={**os.environ, "PYTHONPATH": os.pathsep.join([DEPS, SRC])},
