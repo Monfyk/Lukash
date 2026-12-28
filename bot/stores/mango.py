@@ -87,8 +87,7 @@ class Mango(Store):
                     walk(v)
 
         walk(menu or {})
-        if not cats:
-            raise StoreError("Зараз у Mango немає розпродажу в цій країні")
+        # порожньо — у цій країні зараз немає розпродажу (це не помилка)
         self._cats, self._cats_at = list(cats.values()), time.time()
         return self._cats
 

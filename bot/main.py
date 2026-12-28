@@ -572,6 +572,9 @@ async def cb_store(cq: CallbackQuery) -> None:
         log.exception("categories")
         await cq.answer(f"Не вдалося завантажити категорії: {e}", show_alert=True)
         return
+    if not cats:
+        await cq.answer(f"У {store.title} зараз немає розпродажу в цій країні", show_alert=True)
+        return
     sections = list(dict.fromkeys(c.section for c in cats))
     kb = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=s, callback_data=f"sec:{store.key}:{i}") for i, s in enumerate(sections)],
