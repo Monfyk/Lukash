@@ -95,6 +95,12 @@ os.environ.setdefault("DEFAULT_COUNTRY", "at")
 sys.path[:0] = [DEPS, SRC]
 os.chdir(SRC)
 
+if os.path.exists(os.path.join(HERE, "sitecheck")):  # разова діагностика сайтів (файл-прапорець)
+    subprocess.run([sys.executable, "-m", "tools.sitecheck"], cwd=SRC,
+                   env={**os.environ, "PYTHONPATH": os.pathsep.join([DEPS, SRC])},
+                   stdout=sys.stdout.file if hasattr(sys.stdout, "file") else None, timeout=300)
+    os.remove(os.path.join(HERE, "sitecheck"))
+
 print("==> Запускаю бота", flush=True)
 import asyncio  # noqa: E402
 
