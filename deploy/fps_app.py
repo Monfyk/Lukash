@@ -16,6 +16,16 @@ URL = f"https://codeload.github.com/monfyk/lukash/tar.gz/refs/heads/{BRANCH}"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "salebot")
 DEPS = os.path.join(HERE, ".pydeps")
+SKIP = {"asyncpg"}  # база тут — файл SQLite, Postgres-драйвер лише забирає пам'ять і диск
+
+# Налаштування з /home/container/.env (токен тощо), якщо їх не задано в панелі
+_env = os.path.join(HERE, ".env")
+if os.path.exists(_env):
+    for _line in open(_env, encoding="utf-8"):
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 
 print("==> Завантажую код бота з GitHub", flush=True)
 try:
@@ -37,8 +47,14 @@ except Exception as e:  # GitHub недоступний — запускаємо
         raise
 
 print("==> Встановлюю бібліотеки", flush=True)
-subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
-                       "--upgrade", "--target", DEPS, "-r", os.path.join(SRC, "requirements.txt")])
+reqs = [r.strip() for r in open(os.path.join(SRC, "requirements.txt"), encoding="utf-8")
+        if r.strip() and not r.startswith("#") and r.split("=")[0].split(">")[0].split("<")[0].strip().lower() not in SKIP]
+marker = os.path.join(DEPS, ".installed")
+if not os.path.exists(marker) or open(marker).read() != "\n".join(reqs):  # ставимо лише коли список змінився
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check",
+                           "--no-cache-dir", "--upgrade", "--target", DEPS, *reqs])
+    with open(marker, "w") as f:
+        f.write("\n".join(reqs))
 
 os.makedirs(os.path.join(HERE, "data"), exist_ok=True)
 os.environ.setdefault("DB_PATH", os.path.join(HERE, "data", "bot.db"))  # база лежить поза кодом і не губиться
