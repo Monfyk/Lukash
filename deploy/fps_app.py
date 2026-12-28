@@ -12,7 +12,7 @@ import tarfile
 import urllib.request
 
 BRANCH = "ccr-62b5db87-bci6e0"
-URL = f"https://codeload.github.com/monfyk/lukash/tar.gz/refs/heads/{BRANCH}"
+URL = f"https://codeload.github.com/monfyk/lukash/tar.gz/refs/heads/{BRANCH}?t={int(__import__('time').time())}"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "salebot")
 DEPS = os.path.join(HERE, ".pydeps")
