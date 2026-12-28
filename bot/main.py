@@ -29,7 +29,8 @@ from .categories import SECTIONS as ALL_SECTIONS
 from .categories import TYPES as ALL_TYPES
 from .categories import name_matches
 from .db import DB, PgDB, open_db
-from .stores import COUNTRIES, Product, Store, StoreError, build_stores, format_price, make_client, store_for_url
+from .stores import (COUNTRIES, Product, Store, StoreError, build_link_only, build_stores, format_price, make_client,
+                     store_for_url)
 from .watcher import watch_loop
 
 log = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ HELP_TEXT = (
 # Спільний стан (заповнюється в main)
 registry: dict[str, dict[str, Store]] = {}  # країна -> {ключ магазину -> магазин}
 titles: dict[str, str] = {}                 # ключ магазину -> назва
+link_only: dict[str, Store] = {}            # магазини лише для посилань (Mango)
 db: DB | PgDB
 
 
@@ -85,7 +87,7 @@ async def user_stores(user_id: int) -> dict[str, Store]:
 
 def any_stores() -> dict[str, Store]:
     """По одному екземпляру кожного магазину — для перевірки цін за посиланням (вона не залежить від країни)."""
-    result: dict[str, Store] = {}
+    result: dict[str, Store] = dict(link_only)
     for stores in registry.values():
         for k, s in stores.items():
             result.setdefault(k, s)
@@ -659,6 +661,9 @@ async def main() -> None:
     db = open_db(config.DATABASE_URL, config.DB_PATH)
     await db.connect()
     client = make_client()
+    link_only.update({k: st for k, st in build_link_only(client).items() if k not in config.SKIP_STORES})
+    for k, st in link_only.items():
+        titles[k] = st.title
     for country in COUNTRIES:
         registry[country] = {k: st for k, st in build_stores(client, country).items() if k not in config.SKIP_STORES}
         for key, st in registry[country].items():

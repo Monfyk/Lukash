@@ -5,10 +5,11 @@ import httpx
 from .base import Category, Product, Store, StoreError, format_price, make_client
 from .canda import CandA
 from .lpp import LPPStore
+from .mango import Mango
 from .newyorker import NewYorker
 from .zara import Zara
 
-__all__ = ["Category", "Product", "Store", "StoreError", "format_price", "make_client", "build_stores", "store_for_url", "COUNTRIES"]
+__all__ = ["Category", "Product", "Store", "StoreError", "format_price", "make_client", "build_stores", "store_for_url", "COUNTRIES", "build_link_only"]
 
 
 # Країни: які магазини там працюють і з якою локаллю сайту
@@ -44,6 +45,11 @@ def build_stores(client: httpx.AsyncClient, country: str = "ua") -> dict[str, St
     if cfg.get("canda"):
         stores.append(CandA(client, cfg["canda"]))
     return {s.key: s for s in stores}
+
+
+def build_link_only(client: httpx.AsyncClient) -> dict[str, Store]:
+    """Магазини лише для відстеження за посиланням (без каталогу знижок у меню)."""
+    return {s.key: s for s in [Mango(client)]}
 
 
 def store_for_url(stores: dict[str, Store], url: str) -> Store | None:
