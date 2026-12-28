@@ -105,22 +105,29 @@ class Zara(Store):
                     break
         return url.replace("{width}", "750") if url else None
 
-    def _to_product(self, raw: dict, currency: str, url: str | None = None) -> Product | None:
+    def _to_product(self, raw: dict, currency: str, url: str | None = None,
+                    color_id: str | None = None) -> Product | None:
         colors = (raw.get("detail") or {}).get("colors") or []
         if not colors:
             return None
-        # беремо колір з найнижчою ціною
-        best = min(colors, key=lambda c: c.get("price") or raw.get("price") or 0)
+        chosen = [c for c in colors if color_id and str(c.get("productId")) == str(color_id)]
+        if chosen:
+            # посилання на конкретний колір (?v1=…) — стежимо саме за ним
+            best = chosen[0]
+        else:
+            # у пошуку знижок беремо колір з найнижчою ціною
+            best = min(colors, key=lambda c: c.get("price") or raw.get("price") or 0)
         price = best.get("price") or raw.get("price")
         if not price:
             return None
         url = url or self._product_url(raw.get("seo") or {})
         if not url:
             return None
-        sale_colors = [c.get("name", "") for c in colors if c.get("oldPrice") and c.get("price") == price]
+        sale_colors = ([best.get("name", "")] if chosen else
+                       [c.get("name", "") for c in colors if c.get("oldPrice") and c.get("price") == price])
         return Product(
             store=self.key,
-            id=str(raw.get("id")),
+            id=str(best.get("productId") if chosen else raw.get("id")),
             name=(raw.get("name") or "").strip().capitalize(),
             url=url,
             price=int(price),
@@ -167,7 +174,7 @@ class Zara(Store):
         raw = data.get("product")
         if not raw:
             raise StoreError("Не знайшов товар за цим посиланням")
-        p = self._to_product(raw, data.get("_currency", self._currency), url=clean_url)
+        p = self._to_product(raw, data.get("_currency", self._currency), url=clean_url, color_id=query.get("v1"))
         if not p:
             raise StoreError("Не вдалося прочитати ціну товару")
         return p
