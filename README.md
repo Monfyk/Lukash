@@ -2,9 +2,9 @@
 
 Бот збирає знижки з сайтів одягу і стежить за цінами на речі, які ти йому надіслав.
 
-**Магазини:** 🇺🇦 Україна — Zara, New Yorker, Reserved, Cropp, House, Mohito, Sinsay; 🇦🇹 Австрія — Zara, New Yorker, Reserved, C&A; 🇪🇸 Іспанія — Zara, New Yorker, Reserved, Cropp, House, Mohito, C&A; 🇵🇹 Португалія — Zara, New Yorker, Reserved. Країну й галочки магазинів кожен обирає в ⚙️ Налаштуваннях.
+**Магазини:** 🇺🇦 Україна — Zara, New Yorker, Reserved, Cropp, House, Mohito, Sinsay; 🇦🇹 Австрія — Zara, New Yorker, Reserved, C&A, Mango; 🇪🇸 Іспанія — Zara, New Yorker, Reserved, Cropp, House, Mohito, C&A, Mango; 🇵🇹 Португалія — Zara, New Yorker, Reserved, Mango. Країну й галочки магазинів кожен обирає в ⚙️ Налаштуваннях.
 
-**Лише відстеження за посиланням:** Mango (каталогу знижок немає: API сайту не віддає список товарів з назвами й цінами).
+Mango: у кожній категорії розпродажу показуються перші 36 речей (API сайту віддає ціни лише по одному товару).
 
 ## Що вміє
 
