@@ -651,6 +651,8 @@ async def health(_request):
 async def main() -> None:
     global db
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    # httpx логує повні адреси, а в адресах Telegram API є токен бота — не пишемо їх у лог
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     if not config.BOT_TOKEN:
         raise SystemExit("Не задано BOT_TOKEN (дивись .env.example)")
 
